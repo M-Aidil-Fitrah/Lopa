@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.app.NotificationCompat
 import com.lopa.app.MainActivity
 import com.lopa.app.R
@@ -13,6 +14,7 @@ import com.lopa.app.data.ActivityType
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
+import com.lopa.app.ui.theme.color
 
 /** The ongoing notification, which also shows the run on the lock screen. */
 class RecordingNotification(private val context: Context) {
@@ -47,6 +49,7 @@ class RecordingNotification(private val context: Context) {
     val label = context.getString(if (paused) R.string.resume else R.string.pause)
     return NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_recording)
+      .setColor(state.activity.color.toArgb())
       .setContentTitle(context.getString(title))
       .setContentText(numbers)
       .setContentIntent(openApp())
