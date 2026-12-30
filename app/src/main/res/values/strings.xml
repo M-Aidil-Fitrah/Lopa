@@ -1,3 +1,56 @@
 <resources>
     <string name="app_name">Lopa</string>
+
+    <string name="run">Lari</string>
+    <string name="walk">Jalan</string>
+    <string name="start_run">Mulai lari</string>
+    <string name="start_walk">Mulai jalan</string>
+    <string name="pause">Jeda</string>
+    <string name="resume">Lanjut</string>
+    <string name="finish">Selesai</string>
+    <string name="paused">Dijeda</string>
+
+    <string name="distance">Jarak</string>
+    <string name="time">Waktu</string>
+    <string name="average">Rata-rata</string>
+    <string name="kilometres">%1$s km</string>
+    <string name="pace_per_km">%1$s /km</string>
+
+    <string name="gps_good">GPS akurat %1$d m</string>
+    <string name="gps_weak">Sinyal GPS lemah</string>
+    <string name="gps_searching">Mencari GPS</string>
+
+    <string name="recording_channel">Rekaman lari dan jalan</string>
+    <string name="recording_run">Lopa, sedang lari</string>
+    <string name="recording_walk">Lopa, sedang jalan</string>
+    <string name="recording_paused">Lopa, dijeda</string>
+    <string name="recording_numbers">%1$s km, %2$s, %3$s /km</string>
+
+    <string name="need_location">GPS menghitung jarak dan pace, lalu menggambar rutemu di peta</string>
+    <string name="need_precise_location">Lopa perlu lokasi akurat untuk menghitung jarak</string>
+    <string name="allow_location">Izinkan lokasi</string>
+    <string name="need_gps">GPS di HP sedang mati</string>
+    <string name="turn_on_gps">Nyalakan GPS</string>
+    <string name="need_notifications">Jarak dan tombol jeda tampil di layar kunci</string>
+    <string name="allow_notifications">Izinkan notifikasi</string>
+    <string name="need_battery">Hemat baterai bisa menghentikan rekaman saat layar mati</string>
+    <string name="allow_battery">Matikan untuk Lopa</string>
+    <string name="need_xiaomi">Xiaomi, Redmi, dan POCO: nyalakan Mulai otomatis, lalu pilih baterai tanpa batasan</string>
+    <string name="xiaomi_autostart">Mulai otomatis</string>
+    <string name="xiaomi_battery">Baterai</string>
+
+    <string name="unfinished_run">Lari tadi belum disimpan</string>
+    <string name="unfinished_walk">Jalan tadi belum disimpan</string>
+    <string name="unfinished_detail">Rekaman berhenti saat km ke-%1$d. Rute sampai %2$s km masih tersimpan.</string>
+    <string name="continue_recording">Lanjutkan merekam</string>
+    <string name="keep_recording">Simpan yang ada</string>
+    <string name="discard">Buang</string>
+    <string name="discard_question">Buang rekaman %1$s km ini?</string>
+    <string name="discard_warning">Rekaman yang dibuang tidak bisa dikembalikan.</string>
+    <string name="cancel">Batal</string>
+
+    <string name="recordings">Rekaman</string>
+    <string name="back">Kembali</string>
+    <string name="no_recordings">Belum ada rekaman. Rekaman yang selesai muncul di sini.</string>
+    <string name="recording_check">%1$d titik GPS, celah terpanjang %2$d detik</string>
 </resources>
