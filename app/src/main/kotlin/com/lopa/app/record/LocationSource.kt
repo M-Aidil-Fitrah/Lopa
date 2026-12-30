@@ -20,6 +20,18 @@ class LocationSource(context: Context) {
 
   fun isGpsOn(): Boolean = manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
 
+  /** Where the phone was last, if it still knows and may tell. Good enough to open the map there. */
+  @SuppressLint("MissingPermission")
+  fun lastKnown(): GpsPoint? =
+    try {
+      manager.allProviders
+        .mapNotNull { manager.getLastKnownLocation(it) }
+        .maxByOrNull { it.elapsedRealtimeNanos }
+        ?.toGpsPoint()
+    } catch (_: SecurityException) {
+      null
+    }
+
   /** Fails with a SecurityException while precise location is not allowed. */
   @SuppressLint("MissingPermission")
   fun points(): Flow<GpsPoint> =

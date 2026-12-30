@@ -2,7 +2,6 @@ package com.lopa.app.ui.kilo
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -13,12 +12,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.unit.Dp
 import com.lopa.app.data.ActivityType
 import com.lopa.app.ui.kilo.Joint.*
 import com.lopa.app.ui.motionAllowed
@@ -106,33 +106,20 @@ private const val RUN_STRIDE_MS = 620
 private const val WALK_STRIDE_MS = 1_050
 private const val RESTING_PHASE = .12f
 
-/** The face of Kilo in a round frame, used as the position marker and the app's portrait. */
-@Composable
-fun KiloFace(size: Dp, modifier: Modifier = Modifier) {
-  Spacer(
-    modifier.size(size).drawBehind {
-      drawCircle(Palette.run, radius = this.size.minDimension * 28f / 64f)
-      drawFace(this.size.minDimension)
+/** Kilo's face in a ring, which marks where the runner is. [side] is the side of its square. */
+internal fun DrawScope.drawMarker(side: Float, ring: Color) {
+  val middle = Offset(side / 2, side / 2)
+  drawCircle(ring, side * 28f / 64f, middle)
+  drawCircle(Palette.raised, side * 24f / 64f, middle)
+  val inside = Path().apply { addOval(Rect(middle, side * 24f / 64f)) }
+  clipPath(inside) {
+    scale(side / 64f, Offset.Zero) {
+      translate(27f, 46f) { scale(.45f, Offset.Zero) { drawHead(head) } }
     }
-  )
+  }
 }
 
-/** Draws the face for a marker with [side] as the side of its square. */
-internal fun DrawScope.drawFace(side: Float) {
-  val radius = side * 24f / 64f
-  drawCircle(Palette.raised, radius)
-  val clip = Path().apply {
-    addOval(Rect(center, radius))
-  }
-  drawContext.canvas.save()
-  drawContext.canvas.clipPath(clip)
-  scale(side / 64f, Offset.Zero) {
-    translate(35f, 54f) {
-      scale(.45f, Offset.Zero) { kiloParts.filterIsInstance<Limb>().first { it.joint == HEAD }.let { drawHead(it) } }
-    }
-  }
-  drawContext.canvas.restore()
-}
+private val head = kiloParts.filterIsInstance<Limb>().first { it.joint == HEAD }
 
 private fun DrawScope.drawHead(head: Limb) {
   translate(-LIMB_CENTRE, -LIMB_CENTRE) { head.parts.forEach { drawPart(it, facePose, 0f) } }
