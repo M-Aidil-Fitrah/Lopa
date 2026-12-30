@@ -8,29 +8,44 @@ class NavigationTest {
 
   private val detail = RecordingDetail("a")
   private val edit = EditRecording("a")
-  private val screens = mutableListOf<NavKey>(Record, Recordings, detail, edit)
+  private val save = SaveRecording("a")
+  private val screens = mutableListOf<NavKey>(Main, detail, edit)
 
   @Test
   fun closingTwiceClosesOneScreen() {
     screens.close(edit)
     screens.close(edit)
-    assertEquals(listOf(Record, Recordings, detail), screens)
+    assertEquals(listOf(Main, detail), screens)
   }
 
   @Test
   fun openingTwiceOpensOneScreen() {
-    val screens = mutableListOf<NavKey>(Record, Recordings)
-    screens.open(from = Recordings, to = detail)
-    screens.open(from = Recordings, to = RecordingDetail("b"))
-    assertEquals(listOf(Record, Recordings, detail), screens)
+    val screens = mutableListOf<NavKey>(Main)
+    screens.open(from = Main, to = detail)
+    screens.open(from = Main, to = RecordingDetail("b"))
+    assertEquals(listOf(Main, detail), screens)
   }
 
   @Test
   fun savingLeadsToTheDetailInsteadOfBack() {
-    val save = SaveRecording("a")
-    val screens = mutableListOf<NavKey>(Record, save)
+    val screens = mutableListOf<NavKey>(Main, save)
     screens.replace(save, detail)
     screens.replace(save, detail)
-    assertEquals(listOf(Record, detail), screens)
+    assertEquals(listOf(Main, detail), screens)
+  }
+
+  @Test
+  fun aRunningRecordingComesToTheFrontOnce() {
+    screens.showRecording()
+    screens.showRecording()
+    assertEquals(listOf(Main, Record), screens)
+  }
+
+  @Test
+  fun finishingLeadsToSavingInsteadOfBackToTheRecording() {
+    val screens = mutableListOf<NavKey>(Main, Record)
+    screens.showSaving("a")
+    screens.showSaving("a")
+    assertEquals(listOf(Main, save), screens)
   }
 }

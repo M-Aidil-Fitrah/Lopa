@@ -1,0 +1,78 @@
+package com.lopa.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lopa.app.LopaApp
+import com.lopa.app.data.ActivityType
+import com.lopa.app.ui.history.HistoryRoute
+import com.lopa.app.ui.home.HomeRoute
+import com.lopa.app.ui.home.UnfinishedSheet
+import com.lopa.app.ui.parts.NavBar
+import com.lopa.app.ui.parts.Tab
+import com.lopa.app.ui.parts.behindGlass
+import com.lopa.app.ui.parts.rememberGlassSource
+import com.lopa.app.ui.record.recordViewModel
+import com.lopa.app.ui.theme.Palette
+
+@Composable
+fun MainRoute(onRecord: () -> Unit, onOpen: (String) -> Unit, onOpenSettings: () -> Unit) {
+  val settings = (LocalContext.current.applicationContext as LopaApp).settings
+  val activity by settings.activity.collectAsStateWithLifecycle()
+  val viewModel = recordViewModel()
+  val ui by viewModel.ui.collectAsStateWithLifecycle()
+  MainScreen(activity, onRecord) { tab ->
+    when (tab) {
+      Tab.HOME -> HomeRoute(activity, settings::pick, onOpen, onOpenSettings)
+      Tab.HISTORY -> HistoryRoute(onOpen)
+    }
+  }
+  ui.unfinished?.let {
+    UnfinishedSheet(
+      it,
+      onContinue = viewModel::continueUnfinished,
+      onKeep = viewModel::keepUnfinished,
+      onDiscard = viewModel::discardUnfinished,
+    )
+  }
+}
+
+/** The tabs with the glass bar over them. The bar stays where it is while the content scrolls. */
+@Composable
+fun MainScreen(
+  activity: ActivityType,
+  onRecord: () -> Unit,
+  content: @Composable (Tab) -> Unit,
+) {
+  var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+  val kept = rememberSaveableStateHolder()
+  val glass = rememberGlassSource()
+  BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+  Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().behindGlass(glass).background(Palette.ground)) {
+      AnimatedContent(
+        tab,
+        transitionSpec = { fadeIn(tween(200, 60)) togetherWith fadeOut(tween(90)) },
+      ) { shown ->
+        kept.SaveableStateProvider(shown.name) { content(shown) }
+      }
+    }
+    NavBar(tab, activity, glass, { tab = it }, onRecord, Modifier.align(Alignment.BottomCenter))
+  }
+}

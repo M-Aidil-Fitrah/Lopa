@@ -1,11 +1,17 @@
 package com.lopa.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import com.lopa.app.ui.history.HistoryRoute
+import com.lopa.app.record.RunStatus
+import com.lopa.app.ui.MainRoute
 import com.lopa.app.ui.record.RecordRoute
 import com.lopa.app.ui.recording.DetailRoute
 import com.lopa.app.ui.recording.EditRoute
@@ -14,31 +20,39 @@ import com.lopa.app.ui.settings.SettingsRoute
 
 @Composable
 fun MainNavigation() {
-  val screens = rememberNavBackStack(Record)
+  val app = LocalContext.current.applicationContext as LopaApp
+  val run by app.session.state.collectAsStateWithLifecycle()
+  val running = run.status != RunStatus.IDLE
+  val first = remember { if (running) arrayOf(Main, Record) else arrayOf<NavKey>(Main) }
+  val screens = rememberNavBackStack(*first)
+  LaunchedEffect(running) { if (running) screens.showRecording() }
+
+  val justFinished by app.session.justFinished.collectAsStateWithLifecycle()
+  LaunchedEffect(justFinished) {
+    justFinished?.let {
+      app.session.saveScreenOpened()
+      screens.showSaving(it)
+    }
+  }
 
   NavDisplay(
     backStack = screens,
     onBack = { if (screens.size > 1) screens.removeAt(screens.lastIndex) },
     entryProvider =
       entryProvider {
-        entry<Record> { key ->
-          RecordRoute(
-            onFinished = { id -> screens.open(key, SaveRecording(id)) },
-            onOpenRecordings = { screens.open(key, Recordings) },
+        entry<Main> { key ->
+          MainRoute(
+            onRecord = { screens.open(key, Record) },
+            onOpen = { id -> screens.open(key, RecordingDetail(id)) },
             onOpenSettings = { screens.open(key, Preferences) },
           )
         }
+        entry<Record> { key -> RecordRoute(onClose = { screens.close(key) }) }
         entry<SaveRecording> { key ->
           SaveRoute(
             key.id,
             onSaved = { screens.replace(key, RecordingDetail(key.id)) },
             onGone = { screens.close(key) },
-          )
-        }
-        entry<Recordings> { key ->
-          HistoryRoute(
-            onBack = { screens.close(key) },
-            onOpen = { id -> screens.open(key, RecordingDetail(id)) },
           )
         }
         entry<RecordingDetail> { key ->
@@ -66,4 +80,16 @@ internal fun MutableList<NavKey>.close(screen: NavKey) {
 
 internal fun MutableList<NavKey>.replace(screen: NavKey, with: NavKey) {
   if (last() == screen) this[lastIndex] = with
+}
+
+/** A recording that runs is the only thing that matters, whatever was open before. */
+internal fun MutableList<NavKey>.showRecording() {
+  if (last() == Record) return
+  while (size > 1) removeAt(lastIndex)
+  add(Record)
+}
+
+internal fun MutableList<NavKey>.showSaving(id: String) {
+  remove(Record)
+  if (last() != SaveRecording(id)) add(SaveRecording(id))
 }

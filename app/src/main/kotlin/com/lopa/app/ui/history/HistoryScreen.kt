@@ -24,7 +24,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,17 +66,16 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 @Composable
-fun HistoryRoute(onBack: () -> Unit, onOpen: (String) -> Unit) {
+fun HistoryRoute(onOpen: (String) -> Unit) {
   val app = LocalContext.current.applicationContext as LopaApp
   val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
-  recordings?.let { HistoryScreen(it, LocalDate.now(), onBack, onOpen) }
+  recordings?.let { HistoryScreen(it, LocalDate.now(), onOpen) }
 }
 
 @Composable
 private fun HistoryScreen(
   recordings: List<RecordingEntity>,
   today: LocalDate,
-  onBack: () -> Unit = {},
   onOpen: (String) -> Unit = {},
 ) {
   var only by rememberSaveable { mutableStateOf<ActivityType?>(null) }
@@ -95,7 +93,6 @@ private fun HistoryScreen(
     item {
       Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(stringResource(R.string.history), style = MaterialTheme.typography.headlineMedium)
-        TextButton(onBack) { Text(stringResource(R.string.back)) }
       }
     }
     if (recordings.isEmpty()) {

@@ -3,9 +3,10 @@ package com.lopa.app
 import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
-@Serializable data object Record : NavKey
+/** The tabs. */
+@Serializable data object Main : NavKey
 
-@Serializable data object Recordings : NavKey
+@Serializable data object Record : NavKey
 
 @Serializable data class SaveRecording(val id: String) : NavKey
 

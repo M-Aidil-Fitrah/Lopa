@@ -2,6 +2,7 @@ package com.lopa.app.settings
 
 import android.content.Context
 import androidx.core.content.edit
+import com.lopa.app.data.ActivityType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,19 @@ class Settings(context: Context) {
   val autoPause = Choice("autoPause")
   val voice = Choice("voice")
   val keepScreenOn = Choice("keepScreenOn", default = false)
+
+  private val lastActivity =
+    MutableStateFlow(
+      ActivityType.entries.find { it.name == prefs.getString("activity", null) } ?: ActivityType.RUN
+    )
+
+  /** What was picked last, running or walking. */
+  val activity: StateFlow<ActivityType> = lastActivity.asStateFlow()
+
+  fun pick(activity: ActivityType) {
+    prefs.edit { putString("activity", activity.name) }
+    lastActivity.value = activity
+  }
 
   /** An on or off choice. */
   inner class Choice(private val key: String, default: Boolean = true) {

@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.lopa.app.permission.Missing
 import com.lopa.app.permission.missingFor
+import com.lopa.app.record.GpsPoint
 import com.lopa.app.record.LocationSource
 import com.lopa.app.record.StepSource
 import kotlinx.coroutines.delay
@@ -57,21 +58,21 @@ fun rememberReadiness(location: LocationSource, steps: StepSource): Readiness {
   return readiness
 }
 
-/** The accuracy of the latest GPS point in metres. GPS is only on while this is on screen. */
+/** The latest GPS point. GPS is only on while this is on screen. */
 @Composable
-fun rememberGpsAccuracy(location: LocationSource, enabled: Boolean): Float? {
+fun rememberGpsPoint(location: LocationSource, enabled: Boolean): GpsPoint? {
   val owner = LocalLifecycleOwner.current
-  var accuracy by remember { mutableStateOf<Float?>(null) }
+  var latest by remember { mutableStateOf<GpsPoint?>(null) }
   LaunchedEffect(owner, enabled) {
-    accuracy = null
+    latest = null
     if (!enabled) return@LaunchedEffect
     owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       location.points().catch { if (it !is SecurityException) throw it }.collect {
-        accuracy = it.accuracyM
+        latest = it
       }
     }
   }
-  return accuracy
+  return latest
 }
 
 /** Returns the action that fixes a missing item: ask for it, or open the right settings page. */
