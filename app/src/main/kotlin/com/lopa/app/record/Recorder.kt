@@ -89,6 +89,7 @@ class Recorder(
       store.finish(run.id, wallMs(), run.tracker.checkpoint(elapsedMs()))
       run.job?.cancel()
       active = null
+      session.finished(run.id)
       session.reset()
     }
   }

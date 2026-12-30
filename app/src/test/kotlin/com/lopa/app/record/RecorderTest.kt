@@ -65,6 +65,20 @@ class RecorderTest {
   }
 
   @Test
+  fun finishAsksForANameOnce() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(12)
+    assertNull(session.justFinished.value)
+    recorder.finish()
+    assertEquals(store.finished().first().single().id, session.justFinished.value)
+
+    session.reset()
+    assertEquals(store.finished().first().single().id, session.justFinished.value)
+    session.saveScreenOpened()
+    assertNull(session.justFinished.value)
+  }
+
+  @Test
   fun pauseSavesAtOnceAndStopsCounting() = recorderTest {
     recorder.start(ActivityType.RUN)
     seconds(7)

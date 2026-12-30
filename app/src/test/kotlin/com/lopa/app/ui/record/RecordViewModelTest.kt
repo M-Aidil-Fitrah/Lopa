@@ -86,6 +86,7 @@ class RecordViewModelTest {
     assertEquals(1_500_000, kept.movingMs)
     assertEquals(SAVED_AT, kept.endedAtMs)
     assertNull(viewModel.ui.value.unfinished)
+    assertEquals(id, session.justFinished.value)
   }
 
   @Test
@@ -97,6 +98,7 @@ class RecordViewModelTest {
     runCurrent()
 
     assertNull(store.unfinished())
+    assertNull(session.justFinished.value)
     assertNull(viewModel.ui.value.unfinished)
     assertTrue(viewModel.ui.value.loaded)
   }

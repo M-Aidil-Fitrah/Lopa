@@ -57,6 +57,7 @@ class RecordViewModel(
 
   fun keepUnfinished() = settle { recording ->
     store.finish(recording.id, endedAtMs = recording.updatedAtMs, recording.checkpoint())
+    session.finished(recording.id)
   }
 
   fun discardUnfinished() = settle { recording -> store.discard(recording.id) }
