@@ -72,4 +72,30 @@ class PointFilterTest {
 
   private fun steadyRun(meters: IntProgression): List<GpsPoint> =
     meters.mapIndexed { second, m -> point(m.toDouble(), second) }
+
+  @Test
+  fun stepsAreNotCountedAgainWhenGpsReturns() {
+    val filter = PointFilter()
+    filter.add(point(0.0, second = 0))
+    filter.bridge(150.0)
+    assertEquals(30.0, filter.add(point(180.0, second = 60)), 0.1)
+    assertEquals(6.0, filter.add(point(186.0, second = 62)), 0.1)
+  }
+
+  @Test
+  fun windingRouteKeepsTheLongerStepDistance() {
+    val filter = PointFilter()
+    filter.add(point(0.0, second = 0))
+    filter.bridge(150.0)
+    assertEquals(0.0, filter.add(point(40.0, second = 60)), 0.1)
+    assertEquals(6.0, filter.add(point(46.0, second = 62)), 0.1)
+  }
+
+  @Test
+  fun stepsBeforeTheFirstFixDoNotEatLaterDistance() {
+    val filter = PointFilter()
+    filter.bridge(150.0)
+    filter.add(point(0.0, second = 60))
+    assertEquals(6.0, filter.add(point(6.0, second = 62)), 0.1)
+  }
 }

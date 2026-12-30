@@ -18,6 +18,10 @@ class PointFilter {
   private var counted: GpsPoint? = null
   private var latest: GpsPoint? = null
   private var rejectedInARow = 0
+  private var bridgedM = 0.0
+
+  val isBridging: Boolean
+    get() = bridgedM > 0
 
   /** Returns the metres this point adds to the run. */
   fun add(p: GpsPoint): Double {
@@ -41,8 +45,15 @@ class PointFilter {
 
     val step = from.distanceTo(p)
     if (step < MIN_STEP_M) return 0.0
+    val added = (step - bridgedM).coerceAtLeast(0.0)
     counted = p
-    return step
+    bridgedM = 0.0
+    return added
+  }
+
+  /** Remembers metres already counted from steps, so the way back to GPS is not counted twice. */
+  fun bridge(meters: Double) {
+    bridgedM += meters
   }
 
   /** Call when resuming, so the distance covered while paused is not counted. */
@@ -50,12 +61,14 @@ class PointFilter {
     counted = null
     latest = null
     rejectedInARow = 0
+    bridgedM = 0.0
   }
 
   private fun moveTo(p: GpsPoint) {
     counted = p
     latest = p
     rejectedInARow = 0
+    bridgedM = 0.0
   }
 
   private companion object {
