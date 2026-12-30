@@ -59,10 +59,13 @@ import com.lopa.app.ui.map.LiveMap
 import com.lopa.app.ui.map.LiveMapState
 import com.lopa.app.ui.map.MapCredit
 import com.lopa.app.ui.parts.Figure
+import com.lopa.app.ui.parts.GlassSource
 import com.lopa.app.ui.parts.HugeFigure
 import com.lopa.app.ui.parts.KilometreBar
 import com.lopa.app.ui.parts.RoundButton
+import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.glass
+import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
@@ -100,21 +103,21 @@ internal fun RunningScreen(
     }
   if (locked) BackHandler {}
 
-  val middle: @Composable () -> Unit = {
-    if (locked) LockedPill() else NumbersOrMap(onMap) { onMap = it }
+  val middle: @Composable (GlassSource?) -> Unit = { glass ->
+    if (locked) LockedPill() else NumbersOrMap(onMap, glass) { onMap = it }
   }
-  val bottom: @Composable () -> Unit = {
+  val bottom: @Composable (GlassSource?) -> Unit = { glass ->
     if (locked) SlideToUnlock({ locked = false })
-    else Controls(voice, onLock = { locked = true }, onPause = onPause, onVoice = onVoice)
+    else Controls(voice, { locked = true }, onPause, onVoice, glass = glass)
   }
   AnimatedContent(
     face,
     transitionSpec = { fadeIn(tween(220, 40)) togetherWith fadeOut(tween(140)) },
   ) { shown ->
     when (shown) {
-      Face.NUMBERS -> NumbersFace(run, middle, bottom)
+      Face.NUMBERS -> NumbersFace(run, { middle(null) }, { bottom(null) })
       Face.MAP -> MapFace(run, route, position, locked, middle, bottom)
-      Face.KILOMETRE -> KilometreScreen(run, cheering::end, bottom)
+      Face.KILOMETRE -> KilometreScreen(run, cheering::end) { bottom(null) }
       Face.PAUSED -> PausedScreen(run, locked, { locked = false }, onResume, onFinish)
     }
   }
@@ -266,23 +269,24 @@ private fun MapFace(
   route: List<RoutePoint>,
   position: GpsPoint?,
   locked: Boolean,
-  middle: @Composable () -> Unit,
-  bottom: @Composable () -> Unit,
+  middle: @Composable (GlassSource?) -> Unit,
+  bottom: @Composable (GlassSource?) -> Unit,
 ) {
   val map = remember { LiveMapState() }
+  val glass = rememberGlassSource()
   Box(Modifier.fillMaxSize()) {
     LiveMap(
       route,
       position,
       run.activity,
       map,
-      Modifier.fillMaxSize(),
+      Modifier.fillMaxSize().behindGlass(glass),
       top = 232.dp,
       bottom = 196.dp,
     )
     Column(Modifier.fillMaxSize()) {
-      TopRow(run, middle = middle)
-      MapFigures(run)
+      TopRow(run) { middle(glass) }
+      MapFigures(run, glass)
       Row(
         Modifier.fillMaxWidth().padding(top = 16.dp, end = 20.dp).weight(1f),
         Arrangement.End,
@@ -293,11 +297,12 @@ private fun MapFace(
             stringResource(R.string.back_to_me),
             map::follow,
             size = 52.dp,
+            glass = glass,
           )
         }
       }
       Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
-        if (run.distanceFromSteps) WeakSignal()
+        if (run.distanceFromSteps) WeakSignal(glass = glass)
         MapCredit()
         KilometreBar(
           (run.kilometre.meters / 1000).toFloat(),
@@ -306,7 +311,7 @@ private fun MapFace(
           lanes = 1,
         )
       }
-      bottom()
+      bottom(glass)
     }
     if (locked) Shield(Modifier.padding(bottom = 140.dp))
   }
@@ -325,12 +330,12 @@ private fun Shield(modifier: Modifier) {
 }
 
 @Composable
-private fun MapFigures(run: RunState) {
+private fun MapFigures(run: RunState, glass: GlassSource) {
   val running = run.activity == ActivityType.RUN
   Row(
     Modifier.padding(horizontal = 20.dp)
       .fillMaxWidth()
-      .glass(null, 32.dp)
+      .glass(glass, 32.dp)
       .padding(horizontal = 20.dp, vertical = 10.dp),
     Arrangement.SpaceBetween,
     Alignment.Bottom,
@@ -403,8 +408,8 @@ private fun MapPreview() = LopaTheme {
     emptyList(),
     previewPoint,
     false,
-    { NumbersOrMap(true) {} },
-    { Controls(true, {}, {}, {}) },
+    { NumbersOrMap(true, it) {} },
+    { Controls(true, {}, {}, {}, glass = it) },
   )
 }
 

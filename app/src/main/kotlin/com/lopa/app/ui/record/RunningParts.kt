@@ -54,6 +54,7 @@ import com.lopa.app.record.RunState
 import com.lopa.app.record.secondsFaster
 import com.lopa.app.ui.parts.FigureRow
 import com.lopa.app.ui.parts.FigureText
+import com.lopa.app.ui.parts.GlassSource
 import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.RoundButton
 import com.lopa.app.ui.parts.Segments
@@ -110,12 +111,13 @@ internal fun TopRow(
 }
 
 @Composable
-internal fun NumbersOrMap(map: Boolean, onPick: (Boolean) -> Unit) {
+internal fun NumbersOrMap(map: Boolean, glass: GlassSource? = null, onPick: (Boolean) -> Unit) {
   Segments(
     listOf(stringResource(R.string.numbers), stringResource(R.string.map)),
     if (map) 1 else 0,
     { onPick(it == 1) },
     Modifier.size(148.dp, 48.dp),
+    glass = glass,
   )
 }
 
@@ -184,6 +186,7 @@ internal fun Controls(
   onPause: () -> Unit,
   onVoice: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
+  glass: GlassSource? = null,
 ) {
   Row(
     modifier
@@ -199,6 +202,7 @@ internal fun Controls(
       onLock,
       size = 56.dp,
       iconSize = 22.dp,
+      glass = glass,
     )
     Box(
       Modifier.size(96.dp)
@@ -219,6 +223,7 @@ internal fun Controls(
       { onVoice(!voice) },
       size = 56.dp,
       iconSize = 22.dp,
+      glass = glass,
     )
   }
 }
@@ -283,9 +288,9 @@ internal fun SlideToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier) 
 
 /** Explains where the distance comes from while the GPS is weak. */
 @Composable
-internal fun WeakSignal(modifier: Modifier = Modifier) {
+internal fun WeakSignal(modifier: Modifier = Modifier, glass: GlassSource? = null) {
   Row(
-    modifier.fillMaxWidth().glass(null, 24.dp).padding(16.dp),
+    modifier.fillMaxWidth().glass(glass, 24.dp).padding(16.dp),
     Arrangement.spacedBy(16.dp),
     Alignment.CenterVertically,
   ) {

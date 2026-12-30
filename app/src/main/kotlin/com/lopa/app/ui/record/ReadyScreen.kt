@@ -42,11 +42,14 @@ import com.lopa.app.ui.map.LiveMapState
 import com.lopa.app.ui.map.MapCredit
 import com.lopa.app.ui.parts.ActivitySwitch
 import com.lopa.app.ui.parts.BigButton
+import com.lopa.app.ui.parts.GlassSource
 import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.RoundButton
 import com.lopa.app.ui.parts.TextLink
 import com.lopa.app.ui.parts.Toggle
+import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.glass
+import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
@@ -67,6 +70,7 @@ internal fun ReadyScreen(
   onClose: () -> Unit = {},
 ) {
   val map = remember { LiveMapState() }
+  val glass = rememberGlassSource()
   var cardHeight by remember { mutableIntStateOf(0) }
   val density = LocalDensity.current
   Box(Modifier.fillMaxSize()) {
@@ -75,7 +79,7 @@ internal fun ReadyScreen(
       position = position,
       activity = activity,
       state = map,
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().behindGlass(glass),
       start = start,
       top = 96.dp,
       bottom = with(density) { cardHeight.toDp() },
@@ -85,8 +89,8 @@ internal fun ReadyScreen(
       Arrangement.SpaceBetween,
       Alignment.CenterVertically,
     ) {
-      RoundButton(R.drawable.ic_close, stringResource(R.string.close), onClose)
-      GpsPill(position?.accuracyM)
+      RoundButton(R.drawable.ic_close, stringResource(R.string.close), onClose, glass = glass)
+      GpsPill(position?.accuracyM, glass)
     }
     Column(
       Modifier.align(Alignment.BottomCenter).onSizeChanged { cardHeight = it.height },
@@ -99,13 +103,18 @@ internal fun ReadyScreen(
       ) {
         MapCredit()
         AnimatedVisibility(!map.following) {
-          RoundButton(R.drawable.ic_gps, stringResource(R.string.back_to_me), map::follow)
+          RoundButton(
+            R.drawable.ic_gps,
+            stringResource(R.string.back_to_me),
+            map::follow,
+            glass = glass,
+          )
         }
       }
       Column(
         Modifier.navigationBarsPadding()
           .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
-          .glass(null, 36.dp)
+          .glass(glass, 36.dp)
           .padding(16.dp),
         Arrangement.spacedBy(4.dp),
       ) {
@@ -138,9 +147,9 @@ internal fun ReadyScreen(
 }
 
 @Composable
-private fun GpsPill(accuracyM: Float?) {
+private fun GpsPill(accuracyM: Float?, glass: GlassSource) {
   Row(
-    Modifier.height(48.dp).glass(null, 24.dp).padding(horizontal = 16.dp),
+    Modifier.height(48.dp).glass(glass, 24.dp).padding(horizontal = 16.dp),
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
   ) {
