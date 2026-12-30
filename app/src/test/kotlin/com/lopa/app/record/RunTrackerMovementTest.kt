@@ -58,6 +58,23 @@ class RunTrackerMovementTest {
   }
 
   @Test
+  fun theWaitIsCountedFromWhenTheRunnerStopped() {
+    run(seconds = 60)
+    assertEquals(0, now().stoppedMs)
+    stand(seconds = 35)
+    assertEquals(35_000, now().stoppedMs)
+    tracker.pause(second * 1000L)
+    stand(seconds = 5)
+    assertEquals(40_000, now().stoppedMs)
+    tracker.resume(second * 1000L)
+    assertEquals(0, now().stoppedMs)
+    run(seconds = 5)
+    tracker.pause(second * 1000L)
+    run(seconds = 7)
+    assertEquals(7_000, now().stoppedMs)
+  }
+
+  @Test
   fun autoPauseCanBeOverruled() {
     run(seconds = 60)
     stand(seconds = 10)

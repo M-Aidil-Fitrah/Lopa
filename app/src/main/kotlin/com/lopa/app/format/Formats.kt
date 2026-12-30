@@ -4,6 +4,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val MIN_PACE_DISTANCE_M = 50.0
+private const val MIN_CADENCE_MS = 10_000
 
 fun formatDistanceKm(meters: Double): String {
   val hundredths = (meters / 10).toLong()
@@ -29,6 +30,10 @@ fun paceSecPerKm(meters: Double, ms: Long): Int? =
 
 fun formatPace(secPerKm: Int?): String =
   if (secPerKm == null) "--:--" else "${secPerKm / 60}:${twoDigits((secPerKm % 60).toLong())}"
+
+/** Steps per minute, or null before there is enough to tell. */
+fun stepsPerMinute(steps: Int, ms: Long): Int? =
+  if (ms < MIN_CADENCE_MS) null else (steps * 60_000.0 / ms).roundToInt()
 
 /** "4.290" */
 fun formatCount(count: Int): String = String.format(Locale.forLanguageTag("id"), "%,d", count)

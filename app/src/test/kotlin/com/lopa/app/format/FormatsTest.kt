@@ -1,6 +1,7 @@
 package com.lopa.app.format
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FormatsTest {
@@ -65,5 +66,11 @@ class FormatsTest {
     assertEquals("5,4", formatShortKm(5_490.0))
     assertEquals("0,0", formatShortKm(40.0))
     assertEquals("12,0", formatShortKm(12_000.0))
+  }
+
+  @Test
+  fun cadenceIsStepsPerMinuteOfMoving() {
+    assertEquals(116, stepsPerMinute(2_140, ms = 1_104_000))
+    assertNull(stepsPerMinute(12, ms = 9_000))
   }
 }

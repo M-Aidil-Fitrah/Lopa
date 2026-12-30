@@ -24,6 +24,8 @@ data class RunState(
   val activity: ActivityType = ActivityType.RUN,
   val distanceM: Double = 0.0,
   val movingMs: Long = 0,
+  /** How long the runner has been standing or paused. */
+  val stoppedMs: Long = 0,
   val avgPaceSecPerKm: Int? = null,
   val accuracyM: Float? = null,
   val signal: GpsSignal = GpsSignal.SEARCHING,
@@ -51,6 +53,7 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   private var stepsSinceGoodPoint = 0
   private var movingBeforeMs = resumeFrom?.movingMs ?: 0
   private var movingSinceMs = 0L
+  private var stoppedAtMs: Long? = null
   private var lastPointInSegmentMs: Long? = null
   private var lastSeen: GpsPoint? = null
 
@@ -128,6 +131,7 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
       activity = activity,
       distanceM = distanceM,
       movingMs = movingMs,
+      stoppedMs = stoppedAtMs?.let { nowMs - it } ?: 0,
       avgPaceSecPerKm = paceSecPerKm(distanceM, movingMs),
       accuracyM = lastSeen?.accuracyM,
       signal = signal,
@@ -149,15 +153,17 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   private fun beginSegment(nowMs: Long, moving: Boolean = false) {
     status = RunStatus.RECORDING
     movingSinceMs = nowMs
+    stoppedAtMs = null
     lastPointInSegmentMs = null
     stepsSinceGoodPoint = 0
     filter.resetAnchor()
     movement.reset(nowMs, moving)
   }
 
-  private fun endSegment(nowMs: Long, stoppedMs: Long) {
+  private fun endSegment(nowMs: Long, stoppedAtMs: Long) {
     longestGapMs = longestGapAt(nowMs)
-    movingBeforeMs = movingAt(stoppedMs)
+    movingBeforeMs = movingAt(stoppedAtMs)
+    this.stoppedAtMs = stoppedAtMs
     splits.update(distanceM, movingBeforeMs)
   }
 

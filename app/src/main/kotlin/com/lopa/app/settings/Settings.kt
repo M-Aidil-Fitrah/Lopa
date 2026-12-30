@@ -12,10 +12,11 @@ class Settings(context: Context) {
 
   val autoPause = Choice("autoPause")
   val voice = Choice("voice")
+  val keepScreenOn = Choice("keepScreenOn", default = false)
 
-  /** An on or off choice that starts switched on. */
-  inner class Choice(private val key: String) {
-    private val current = MutableStateFlow(prefs.getBoolean(key, true))
+  /** An on or off choice. */
+  inner class Choice(private val key: String, default: Boolean = true) {
+    private val current = MutableStateFlow(prefs.getBoolean(key, default))
     val on: StateFlow<Boolean> = current.asStateFlow()
 
     fun set(on: Boolean) {
