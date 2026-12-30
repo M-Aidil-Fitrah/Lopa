@@ -1,0 +1,129 @@
+package com.lopa.app.ui.parts
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import com.lopa.app.R
+import com.lopa.app.data.ActivityType
+import com.lopa.app.ui.theme.Palette
+import com.lopa.app.ui.theme.color
+
+enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
+  HOME(R.string.home, R.drawable.ic_home),
+  HISTORY(R.string.history, R.drawable.ic_history),
+}
+
+/** How much a list needs at its end to scroll clear of the bar. */
+val NAV_BAR_SPACE = 108.dp
+
+/** Floats still over the content. The bright spot slides to the open tab. */
+@Composable
+fun NavBar(
+  open: Tab,
+  activity: ActivityType,
+  glass: GlassSource?,
+  onOpen: (Tab) -> Unit,
+  onRecord: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp),
+    Arrangement.spacedBy(12.dp),
+    Alignment.CenterVertically,
+  ) {
+    BoxWithConstraints(Modifier.weight(1f).height(68.dp).glass(glass, 34.dp).padding(6.dp)) {
+      val width = maxWidth / Tab.entries.size
+      val offset by
+        animateDpAsState(
+          width * open.ordinal,
+          spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow),
+        )
+      Box(
+        Modifier.offset(x = offset)
+          .width(width)
+          .fillMaxHeight()
+          .background(Color.White.copy(alpha = .12f), RoundedCornerShape(28.dp))
+          .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(28.dp))
+      )
+      Row(Modifier.fillMaxSize()) {
+        Tab.entries.forEach { tab ->
+          val tint by animateColorAsState(if (tab == open) Palette.amber else Palette.text)
+          Column(
+            Modifier.weight(1f)
+              .fillMaxHeight()
+              .clip(RoundedCornerShape(28.dp))
+              .selectable(tab == open, role = Role.Tab) { onOpen(tab) },
+            Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+            Alignment.CenterHorizontally,
+          ) {
+            LopaIcon(tab.icon, tint = tint)
+            Text(
+              stringResource(tab.label),
+              color = tint,
+              maxLines = 1,
+              style = MaterialTheme.typography.labelMedium,
+            )
+          }
+        }
+      }
+    }
+    RecordButton(activity, onRecord)
+  }
+}
+
+@Composable
+private fun RecordButton(activity: ActivityType, onClick: () -> Unit) {
+  val color by animateColorAsState(activity.color)
+  val description =
+    if (activity == ActivityType.RUN) R.string.record_run else R.string.record_walk
+  Box(
+    Modifier.size(68.dp)
+      .shadow(12.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+      .background(color, CircleShape)
+      .pressable(onClick = onClick, shape = CircleShape),
+    Alignment.Center,
+  ) {
+    Icon(
+      painterResource(activity.icon),
+      stringResource(description),
+      Modifier.size(32.dp),
+      Palette.onBright,
+    )
+  }
+}
