@@ -1,0 +1,232 @@
+package com.lopa.app.record
+
+import android.database.SQLException
+import com.lopa.app.data.ActivityType
+import com.lopa.app.data.Checkpoint
+import com.lopa.app.data.PointEntity
+import com.lopa.app.data.RecordingDao
+import com.lopa.app.data.RecordingStore
+import com.lopa.app.data.inMemoryDatabase
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RecorderTest {
+
+  @Test
+  fun startingTwiceMakesOneRecording() = recorderTest {
+    launch { recorder.start(ActivityType.RUN) }
+    launch { recorder.start(ActivityType.WALK) }
+    seconds(1)
+    assertEquals(RunStatus.RECORDING, session.state.value.status)
+    recorder.finish()
+    assertEquals(ActivityType.RUN, store.finished().first().single().activity)
+  }
+
+  @Test
+  fun progressIsSavedEveryFiveSeconds() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(12)
+
+    val saved = store.unfinished()!!
+    assertEquals(10_000, saved.movingMs)
+    assertEquals(saved.pointCount, dao.pointCount(saved.id))
+    assertTrue("distance ${saved.distanceM}", saved.distanceM in 24.0..30.1)
+  }
+
+  @Test
+  fun finishSavesEverythingAndGoesIdle() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(12)
+    recorder.finish()
+
+    val run = store.finished().first().single()
+    assertEquals(12_000, run.movingMs)
+    assertEquals(WALL_START + 12_000, run.endedAtMs)
+    assertEquals(run.pointCount, dao.pointCount(run.id))
+    assertNull(store.unfinished())
+    assertEquals(RunStatus.IDLE, session.state.value.status)
+  }
+
+  @Test
+  fun pauseSavesAtOnceAndStopsCounting() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(7)
+    recorder.pause()
+    val atPause = store.unfinished()!!
+    seconds(60)
+
+    assertEquals(7_000, atPause.movingMs)
+    assertEquals(atPause.pointCount, dao.pointCount(atPause.id))
+    assertEquals(RunStatus.PAUSED, session.state.value.status)
+    assertEquals(7_000, session.state.value.movingMs)
+  }
+
+  @Test
+  fun everyResumeStartsANewSegment() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(5)
+    val id = store.unfinished()!!.id
+    recorder.pause()
+    seconds(5)
+    recorder.resume()
+    seconds(6)
+    assertEquals(1, store.lastSegment(id))
+  }
+
+  @Test
+  fun losingPermissionKeepsTheRecordingAlive() = recorderTest {
+    gps = { if (now() < 60_000) flow { throw SecurityException("revoked") } else steadyRun() }
+    recorder.start(ActivityType.RUN)
+    seconds(59)
+    assertEquals(RunStatus.RECORDING, session.state.value.status)
+    assertEquals(0, session.state.value.pointCount)
+    seconds(10)
+    assertEquals(GpsSignal.GOOD, session.state.value.signal)
+  }
+
+  @Test
+  fun lostSignalIsShownWhileRecordingGoesOn() = recorderTest {
+    gps = { flow { emit(pointNow()) } }
+    recorder.start(ActivityType.RUN)
+    seconds(30)
+    assertEquals(GpsSignal.LOST, session.state.value.signal)
+    assertEquals(30_000, session.state.value.movingMs)
+  }
+
+  @Test
+  fun interruptedRecordingContinuesAfterRestart() = recorderTest {
+    val id = store.begin(ActivityType.WALK, startedAtMs = 1_000)
+    store.save(id, listOf(savedPoint(id, segment = 3)), Checkpoint(4630.0, 1_500_000, 1, 900))
+
+    assertTrue(recorder.start(ActivityType.RUN, resumeId = id))
+    seconds(10)
+    recorder.finish()
+
+    val run = store.finished().first().single()
+    assertEquals(id, run.id)
+    assertEquals(ActivityType.WALK, run.activity)
+    assertEquals(1_510_000, run.movingMs)
+    assertTrue("distance ${run.distanceM}", run.distanceM in 4630.0..4665.0)
+    assertEquals(4, store.lastSegment(id))
+    assertEquals(run.pointCount, dao.pointCount(id))
+  }
+
+  @Test
+  fun unknownRecordingIsNotContinued() = recorderTest {
+    assertFalse(recorder.start(ActivityType.RUN, resumeId = "gone"))
+    assertNull(store.unfinished())
+    assertEquals(RunStatus.IDLE, session.state.value.status)
+  }
+
+  @Test
+  fun failedSaveIsRetriedWithoutLosingPoints() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    failSaves = true
+    seconds(12)
+    failSaves = false
+    seconds(5)
+
+    val saved = store.unfinished()!!
+    assertEquals(15_000, saved.movingMs)
+    assertEquals(saved.pointCount, dao.pointCount(saved.id))
+  }
+
+  @Test
+  fun commandsWithoutARecordingDoNothing() = recorderTest {
+    recorder.pause()
+    recorder.resume()
+    recorder.finish()
+    assertEquals(RunState(), session.state.value)
+  }
+
+  private fun recorderTest(body: suspend Setup.() -> Unit) = runTest {
+    val setup = Setup(this)
+    try {
+      setup.body()
+    } finally {
+      setup.close()
+    }
+  }
+
+  private class Setup(private val test: TestScope) {
+    private val db = inMemoryDatabase(StandardTestDispatcher(test.testScheduler))
+    var failSaves = false
+    val dao: RecordingDao =
+      object : RecordingDao by db.recordings() {
+        override suspend fun save(
+          id: String,
+          points: List<PointEntity>,
+          totals: Checkpoint,
+          now: Long,
+        ) {
+          if (failSaves) throw SQLException("disk full")
+          db.recordings().save(id, points, totals, now)
+        }
+      }
+    val store = RecordingStore(dao, now = { WALL_START + now() })
+    val session = RecordingSession()
+    var gps: () -> Flow<GpsPoint> = ::steadyRun
+    val recorder =
+      Recorder(
+        store = store,
+        session = session,
+        points = flow { emitAll(gps()) },
+        elapsedMs = ::now,
+        wallMs = { WALL_START + now() },
+        scope = test.backgroundScope,
+      )
+
+    fun now(): Long = test.testScheduler.currentTime
+
+    fun launch(block: suspend () -> Unit) = test.launch { block() }
+
+    fun seconds(count: Int) {
+      test.advanceTimeBy(count * 1000L)
+      test.runCurrent()
+    }
+
+    fun pointNow() = point(northM = now() / 1000 * 3.0, second = (now() / 1000).toInt())
+
+    fun steadyRun(): Flow<GpsPoint> = flow {
+      while (true) {
+        emit(pointNow())
+        delay(1_000)
+      }
+    }
+
+    fun savedPoint(id: String, segment: Int) =
+      PointEntity(
+        recordingId = id,
+        segment = segment,
+        movingMs = 0,
+        wallMs = 0,
+        lat = 0.0,
+        lon = 0.0,
+        altM = null,
+        accuracyM = 4f,
+        speedMps = null,
+      )
+
+    fun close() = db.close()
+  }
+
+  private companion object {
+    const val WALL_START = 1_700_000_000_000
+  }
+}
