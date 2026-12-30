@@ -8,6 +8,7 @@ import com.lopa.app.data.RecordingDao
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.Split
 import com.lopa.app.data.inMemoryDatabase
+import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -102,6 +103,37 @@ class RecorderTest {
     recorder.resume()
     seconds(6)
     assertEquals(1, store.lastSegment(id))
+  }
+
+  @Test
+  fun theRouteOnScreenGrowsAndEndsWithTheRecording() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(4)
+    recorder.pause()
+    val beforePause = session.route.value.size
+    recorder.resume()
+    seconds(4)
+
+    val route = session.route.value
+    assertTrue("points $beforePause", beforePause >= 3)
+    assertTrue(route.size > beforePause)
+    assertEquals(listOf(0, 1), route.map { it.segment }.distinct())
+    assertEquals(route.last().lat, session.position.value!!.lat, 0.0)
+
+    recorder.finish()
+    assertTrue(session.route.value.isEmpty())
+    assertNull(session.position.value)
+  }
+
+  @Test
+  fun aContinuedRecordingShowsItsEarlierRoute() = recorderTest {
+    val id = store.begin(ActivityType.RUN, startedAtMs = 1_000)
+    store.save(id, listOf(savedPoint(id, segment = 0)), Checkpoint(3.0, 1_000, 1, 0))
+    recorder.start(ActivityType.RUN, resumeId = id)
+    assertEquals(listOf(RoutePoint(0, 0.0, 0.0)), session.route.value)
+
+    seconds(3)
+    assertEquals(listOf(0, 1), session.route.value.map { it.segment }.distinct())
   }
 
   @Test

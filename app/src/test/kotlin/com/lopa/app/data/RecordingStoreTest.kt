@@ -1,5 +1,6 @@
 package com.lopa.app.data
 
+import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -48,6 +49,16 @@ class RecordingStoreTest {
     val older = finishedRun(startedAtMs = 1_000)
     val newer = finishedRun(startedAtMs = 9_000)
     assertEquals(listOf(newer, older), store.finished().first().map { it.id })
+  }
+
+  @Test
+  fun theRouteIsReadInTheOrderItWasRun() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    val points = listOf(point(id), point(id).copy(segment = 1, lat = -6.3, lon = 106.9))
+    store.save(id, points, Checkpoint(1.0, 1, 2, 0))
+
+    assertEquals(points.map { RoutePoint(it.segment, it.lat, it.lon) }, store.route(id))
+    assertEquals(emptyList<RoutePoint>(), store.route("none"))
   }
 
   @Test

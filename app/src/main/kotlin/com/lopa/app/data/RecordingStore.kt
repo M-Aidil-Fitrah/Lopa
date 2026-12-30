@@ -1,5 +1,6 @@
 package com.lopa.app.data
 
+import com.lopa.app.route.RoutePoint
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
@@ -33,6 +34,9 @@ class RecordingStore(
   suspend fun lastSegment(id: String): Int? = dao.lastSegment(id)
 
   suspend fun splits(id: String): List<Split> = dao.splits(id).map { Split(it.km, it.movingMs) }
+
+  /** The way as recorded, oldest spot first. */
+  suspend fun route(id: String): List<RoutePoint> = dao.route(id)
 
   fun finished(): Flow<List<RecordingEntity>> = dao.finished()
 

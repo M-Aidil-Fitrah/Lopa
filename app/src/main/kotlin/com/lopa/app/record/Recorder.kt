@@ -50,6 +50,7 @@ class Recorder(
           continued(resumeId) ?: return false
         }
       active = run
+      session.showRoute(store.route(run.id))
       run.tracker.start(elapsedMs())
       publish(run)
       run.job =
@@ -108,7 +109,9 @@ class Recorder(
         cause is SecurityException
       }
       .collect { p ->
-        if (run.tracker.onPoint(p)) run.unsaved += p.toEntity(run)
+        val belongs = run.tracker.onPoint(p)
+        if (belongs) run.unsaved += p.toEntity(run)
+        session.moveTo(p, addToSegment = if (belongs) run.segment else null)
       }
   }
 

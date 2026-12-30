@@ -1,5 +1,6 @@
 package com.lopa.app.record
 
+import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,6 +12,25 @@ class RecordingSession {
 
   fun publish(state: RunState) {
     current.value = state
+  }
+
+  private val way = MutableStateFlow(emptyList<RoutePoint>())
+
+  /** The route so far, for the live map. */
+  val route: StateFlow<List<RoutePoint>> = way.asStateFlow()
+
+  private val latest = MutableStateFlow<GpsPoint?>(null)
+
+  /** Where the phone is, also while the recording is paused. */
+  val position: StateFlow<GpsPoint?> = latest.asStateFlow()
+
+  fun showRoute(route: List<RoutePoint>) {
+    way.value = route
+  }
+
+  fun moveTo(point: GpsPoint, addToSegment: Int?) {
+    latest.value = point
+    if (addToSegment != null) way.value += RoutePoint(addToSegment, point.lat, point.lon)
   }
 
   private val finished = MutableStateFlow<String?>(null)
@@ -29,5 +49,7 @@ class RecordingSession {
 
   fun reset() {
     current.value = RunState()
+    way.value = emptyList()
+    latest.value = null
   }
 }

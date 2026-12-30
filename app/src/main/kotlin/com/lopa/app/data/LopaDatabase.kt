@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.flow.Flow
 
 @Database(
@@ -89,6 +90,9 @@ interface RecordingDao {
 
   @Query("SELECT * FROM split WHERE recordingId = :id ORDER BY km")
   suspend fun splits(id: String): List<SplitEntity>
+
+  @Query("SELECT segment, lat, lon FROM point WHERE recordingId = :id ORDER BY id")
+  suspend fun route(id: String): List<RoutePoint>
 
   @Query("SELECT COUNT(*) FROM point WHERE recordingId = :id")
   suspend fun pointCount(id: String): Int
