@@ -55,12 +55,52 @@
     <string name="discard_warning">Rekaman yang dibuang tidak bisa dikembalikan.</string>
     <string name="cancel">Batal</string>
 
-    <string name="recordings">Rekaman</string>
+    <string name="history">Riwayat</string>
     <string name="back">Kembali</string>
     <string name="no_recordings">Belum ada rekaman. Rekaman yang selesai muncul di sini.</string>
-    <string name="recording_check">%1$d titik GPS, celah terpanjang %2$d detik, %3$d langkah</string>
+    <string name="recording_check">%1$d titik GPS, celah terpanjang %2$d detik</string>
     <string name="need_steps">Langkah dipakai menghitung jarak saat GPS lemah</string>
     <string name="allow_steps">Izinkan langkah</string>
+
+    <string name="run_done">Lari selesai</string>
+    <string name="walk_done">Jalan selesai</string>
+    <string name="time_and_pace">%1$s, pace %2$s</string>
+    <string name="time_and_steps">%1$s, %2$s langkah</string>
+    <string name="name">Nama</string>
+    <string name="usual_name">%1$s %2$s</string>
+    <string name="morning">pagi</string>
+    <string name="noon">siang</string>
+    <string name="afternoon">sore</string>
+    <string name="night">malam</string>
+    <string name="feel">Rasanya</string>
+    <string name="feel_easy">Ringan</string>
+    <string name="feel_right">Pas</string>
+    <string name="feel_hard">Berat</string>
+    <string name="feel_very_hard">Sangat berat</string>
+    <string name="save_run">Simpan lari</string>
+    <string name="save_walk">Simpan jalan</string>
+    <string name="save">Simpan</string>
+
+    <string name="km_of_recordings">km dari %1$d rekaman</string>
+    <string name="km_of_runs">km dari %1$d lari</string>
+    <string name="km_of_walks">km dari %1$d jalan</string>
+    <string name="bigger_is_further">makin besar makin jauh</string>
+    <string name="all">Semua</string>
+    <string name="none_of_this_kind">Belum ada rekaman jenis ini.</string>
+    <string name="this_week">Minggu ini</string>
+    <string name="last_week">Minggu lalu</string>
+    <string name="today">Hari ini</string>
+    <string name="minutes">%1$d menit</string>
+
+    <string name="edit">Ubah</string>
+    <string name="edit_recording">Ubah rekaman</string>
+    <string name="kind">Jenis</string>
+    <string name="felt">Rasanya: %1$s</string>
+    <string name="pace_by_km">Pace tiap km</string>
+    <string name="longer_is_faster">makin panjang makin cepat</string>
+    <string name="delete">Hapus</string>
+    <string name="delete_question">Hapus %1$s?</string>
+    <string name="delete_warning">Rute dan split ikut terhapus dan tidak bisa dikembalikan.</string>
 
     <string name="settings">Pengaturan</string>
     <string name="auto_pause">Jeda otomatis</string>

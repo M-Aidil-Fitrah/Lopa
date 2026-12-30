@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,6 +40,7 @@ import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.data.Split
+import com.lopa.app.format.formatCount
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
@@ -53,10 +54,15 @@ import com.lopa.app.record.MAX_ACCURACY_M
 import com.lopa.app.record.RecordingService
 import com.lopa.app.record.RunState
 import com.lopa.app.record.RunStatus
+import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.theme.LopaTheme
 
 @Composable
-fun RecordRoute(onOpenRecordings: () -> Unit, onOpenSettings: () -> Unit) {
+fun RecordRoute(
+  onFinished: (String) -> Unit,
+  onOpenRecordings: () -> Unit,
+  onOpenSettings: () -> Unit,
+) {
   val context = LocalContext.current
   val app = context.applicationContext as LopaApp
   val viewModel = viewModel {
@@ -67,6 +73,13 @@ fun RecordRoute(onOpenRecordings: () -> Unit, onOpenSettings: () -> Unit) {
   val ui by viewModel.ui.collectAsStateWithLifecycle()
   val readiness = rememberReadiness(app.location, app.steps)
   val fix = rememberFixer()
+  val justFinished by app.session.justFinished.collectAsStateWithLifecycle()
+  LaunchedEffect(justFinished) {
+    justFinished?.let {
+      app.session.saveScreenOpened()
+      onFinished(it)
+    }
+  }
 
   if (ui.run.status != RunStatus.IDLE) {
     RunningScreen(
@@ -75,7 +88,7 @@ fun RecordRoute(onOpenRecordings: () -> Unit, onOpenSettings: () -> Unit) {
       onResume = { RecordingService.resume(app) },
       onFinish = { RecordingService.finish(app) },
     )
-  } else if (ui.loaded) {
+  } else if (ui.loaded && justFinished == null) {
     val ready = canStart(readiness.missing)
     IdleScreen(
       unfinished = ui.unfinished,
@@ -116,7 +129,7 @@ private fun IdleScreen(
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
       Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
       Row {
-        TextButton(onOpenRecordings) { Text(stringResource(R.string.recordings)) }
+        TextButton(onOpenRecordings) { Text(stringResource(R.string.history)) }
         TextButton(onOpenSettings) { Text(stringResource(R.string.settings)) }
       }
     }
@@ -177,21 +190,12 @@ private fun Unfinished(
     TextButton({ confirming = true }) { Text(stringResource(R.string.discard)) }
   }
   if (confirming) {
-    AlertDialog(
-      onDismissRequest = { confirming = false },
-      title = { Text(stringResource(R.string.discard_question, km)) },
-      text = { Text(stringResource(R.string.discard_warning)) },
-      confirmButton = {
-        TextButton({
-          confirming = false
-          onDiscard()
-        }) {
-          Text(stringResource(R.string.discard))
-        }
-      },
-      dismissButton = {
-        TextButton({ confirming = false }) { Text(stringResource(R.string.cancel)) }
-      },
+    Confirm(
+      title = stringResource(R.string.discard_question, km),
+      text = R.string.discard_warning,
+      action = R.string.discard,
+      onDismiss = { confirming = false },
+      onConfirm = onDiscard,
     )
   }
 }
@@ -224,7 +228,7 @@ private fun RunningScreen(
       Number(R.string.average, stringResource(R.string.pace_per_km, formatPace(run.avgPaceSecPerKm)))
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(32.dp)) {
-      Number(R.string.steps, run.steps.toString())
+      Number(R.string.steps, formatCount(run.steps))
       Number(
         stringResource(R.string.pace_of_km, run.kilometre.km),
         stringResource(R.string.pace_per_km, formatPace(run.kilometre.paceSecPerKm)),

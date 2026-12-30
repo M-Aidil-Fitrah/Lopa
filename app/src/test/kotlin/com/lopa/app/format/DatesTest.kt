@@ -51,6 +51,13 @@ class DatesTest {
   }
 
   @Test
+  fun calendarWordsAreIndonesian() {
+    assertEquals("30 Desember", formatDay(today))
+    assertEquals("Desember", formatMonth(today))
+    assertEquals(listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"), weekdays)
+  }
+
+  @Test
   fun weekStartsOnMonday() {
     assertEquals(LocalDate.of(2026, 12, 28), today.monday())
     assertEquals(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28).monday())

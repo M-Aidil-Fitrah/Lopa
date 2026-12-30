@@ -6,8 +6,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+
+private val indonesian = Locale.forLanguageTag("id")
 
 enum class DayPart {
   MORNING,
@@ -55,11 +58,19 @@ fun formatWeek(monday: LocalDate, today: LocalDate): String {
   return "$start sampai $end"
 }
 
+fun formatDay(date: LocalDate): String = dayFullMonth.format(date)
+
+fun formatMonth(date: LocalDate): String = date.month.getDisplayName(TextStyle.FULL_STANDALONE, indonesian)
+
+/** "Sen" to "Min" */
+val weekdays: List<String> =
+  DayOfWeek.entries.map { it.getDisplayName(TextStyle.SHORT_STANDALONE, indonesian) }
+
 fun LocalDate.monday(): LocalDate = with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
 private fun at(ms: Long, zone: ZoneId): ZonedDateTime = Instant.ofEpochMilli(ms).atZone(zone)
 
-private fun pattern(text: String) = DateTimeFormatter.ofPattern(text, Locale.forLanguageTag("id"))
+private fun pattern(text: String) = DateTimeFormatter.ofPattern(text, indonesian)
 
 private val time = pattern("HH.mm")
 private val dayAndTime = pattern("EEEE, HH.mm")
@@ -67,5 +78,6 @@ private val fullDate = pattern("EEEE d MMMM, HH.mm")
 private val fullDateWithYear = pattern("EEEE d MMMM yyyy, HH.mm")
 private val shortDate = pattern("EEE d MMM, HH.mm")
 private val shortDateWithYear = pattern("EEE d MMM yyyy, HH.mm")
+private val dayFullMonth = pattern("d MMMM")
 private val dayMonth = pattern("d MMM")
 private val dayMonthYear = pattern("d MMM yyyy")

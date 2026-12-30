@@ -44,4 +44,19 @@ class FormatsTest {
     assertEquals(1, kilometreInProgress(999.9))
     assertEquals(5, kilometreInProgress(4630.0))
   }
+
+  @Test
+  fun countsAreGroupedByThousands() {
+    assertEquals("950", formatCount(950))
+    assertEquals("4.290", formatCount(4_290))
+    assertEquals("12.000", formatCount(12_000))
+  }
+
+  @Test
+  fun onlyAChosenNameIsSaved() {
+    assertEquals("Lomba 10K", nameToSave("  Lomba 10K ", usual = "Lari pagi"))
+    assertEquals(null, nameToSave("Lari pagi", usual = "Lari pagi"))
+    assertEquals(null, nameToSave("   ", usual = "Lari pagi"))
+    assertEquals(null, nameToSave(null, usual = "Lari pagi"))
+  }
 }

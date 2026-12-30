@@ -1,5 +1,6 @@
 package com.lopa.app.format
 
+import java.util.Locale
 import kotlin.math.roundToInt
 
 private const val MIN_PACE_DISTANCE_M = 50.0
@@ -22,6 +23,13 @@ fun paceSecPerKm(meters: Double, ms: Long): Int? =
 
 fun formatPace(secPerKm: Int?): String =
   if (secPerKm == null) "--:--" else "${secPerKm / 60}:${twoDigits((secPerKm % 60).toLong())}"
+
+/** "4.290" */
+fun formatCount(count: Int): String = String.format(Locale.forLanguageTag("id"), "%,d", count)
+
+/** Null when the runner kept the usual name, so that name can still follow the kind of activity. */
+fun nameToSave(typed: String?, usual: String): String? =
+  typed?.trim()?.takeIf { it.isNotEmpty() && it != usual }
 
 fun kilometreInProgress(meters: Double): Int = (meters / 1000).toInt() + 1
 
