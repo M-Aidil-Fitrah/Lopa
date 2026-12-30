@@ -14,6 +14,7 @@ class Settings(context: Context) {
   val autoPause = Choice("autoPause")
   val voice = Choice("voice")
   val keepScreenOn = Choice("keepScreenOn", default = false)
+  val tourSeen = Choice("tourSeen", default = false)
 
   private val lastActivity =
     MutableStateFlow(

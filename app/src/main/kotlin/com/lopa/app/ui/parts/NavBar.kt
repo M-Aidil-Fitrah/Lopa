@@ -43,6 +43,8 @@ import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
+import com.lopa.app.ui.tour.TourStop
+import com.lopa.app.ui.tour.tourStop
 
 enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
   HOME(R.string.home, R.drawable.ic_home),
@@ -87,6 +89,7 @@ fun NavBar(
           Column(
             Modifier.weight(1f)
               .fillMaxHeight()
+              .then(if (tab == Tab.HISTORY) Modifier.tourStop(TourStop.HISTORY) else Modifier)
               .clip(RoundedCornerShape(28.dp))
               .selectable(tab == open, role = Role.Tab) { onOpen(tab) },
             Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
@@ -114,6 +117,7 @@ private fun RecordButton(activity: ActivityType, onClick: () -> Unit) {
     if (activity == ActivityType.RUN) R.string.record_run else R.string.record_walk
   Box(
     Modifier.size(68.dp)
+      .tourStop(TourStop.RECORD)
       .shadow(12.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
       .background(color, CircleShape)
       .pressable(onClick = onClick, shape = CircleShape),

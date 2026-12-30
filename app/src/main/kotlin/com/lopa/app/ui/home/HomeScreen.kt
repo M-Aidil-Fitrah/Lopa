@@ -24,6 +24,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,6 +81,11 @@ import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
+import com.lopa.app.ui.tour.LocalTourPlaces
+import com.lopa.app.ui.tour.Tour
+import com.lopa.app.ui.tour.TourPlaces
+import com.lopa.app.ui.tour.TourStop
+import com.lopa.app.ui.tour.tourStop
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -133,11 +139,13 @@ private fun HomeScreen(
       Alignment.CenterVertically,
     ) {
       Text(stringResource(R.string.brand), color = Palette.text, style = Numbers.brand)
-      ActivitySwitch(activity, onPick, Modifier.width(192.dp))
+      ActivitySwitch(activity, onPick, Modifier.width(192.dp).tourStop(TourStop.ACTIVITY))
       RoundButton(R.drawable.ic_settings, stringResource(R.string.settings), onOpenSettings)
     }
-    WeekArcs(week, activity)
-    Legend(week, activity)
+    Column(Modifier.tourStop(TourStop.WEEK)) {
+      WeekArcs(week, activity)
+      Legend(week, activity)
+    }
     Days(week.days, today)
     val latest = recordings?.firstOrNull()
     if (latest != null) Latest(latest, today, zone, routeOf(latest.id)) { onOpen(latest.id) }
@@ -378,6 +386,37 @@ private fun EmptyHomePreview() = LopaTheme {
     HomeScreen(emptyList(), previewToday, ActivityType.RUN)
   }
 }
+
+@Composable
+private fun TourPreview(stop: TourStop) = LopaTheme {
+  val places = remember { TourPlaces() }
+  CompositionLocalProvider(LocalTourPlaces provides places) {
+    MainScreen(ActivityType.RUN, onRecord = {}) {
+      HomeScreen(emptyList(), previewToday, ActivityType.RUN)
+    }
+  }
+  Tour(places, stop) {}
+}
+
+@Preview(name = "tutor 1", widthDp = 412, heightDp = 915)
+@Composable
+private fun TourActivityPreview() = TourPreview(TourStop.ACTIVITY)
+
+@Preview(name = "tutor 2", widthDp = 412, heightDp = 915)
+@Composable
+private fun TourWeekPreview() = TourPreview(TourStop.WEEK)
+
+@Preview(name = "tutor 3", widthDp = 412, heightDp = 915)
+@Composable
+private fun TourRecordPreview() = TourPreview(TourStop.RECORD)
+
+@Preview(name = "tutor 4", widthDp = 360, heightDp = 640)
+@Composable
+private fun TourHistoryPreview() = TourPreview(TourStop.HISTORY)
+
+@Preview(name = "tutor 2 pendek", widthDp = 360, heightDp = 640)
+@Composable
+private fun TourWeekShortPreview() = TourPreview(TourStop.WEEK)
 
 private val previewToday = LocalDate.of(2026, 12, 30)
 

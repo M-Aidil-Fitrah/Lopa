@@ -10,8 +10,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -30,6 +32,9 @@ import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.record.recordViewModel
 import com.lopa.app.ui.theme.Palette
+import com.lopa.app.ui.tour.LocalTourPlaces
+import com.lopa.app.ui.tour.Tour
+import com.lopa.app.ui.tour.TourPlaces
 
 @Composable
 fun MainRoute(onRecord: () -> Unit, onOpen: (String) -> Unit, onOpenSettings: () -> Unit) {
@@ -37,11 +42,18 @@ fun MainRoute(onRecord: () -> Unit, onOpen: (String) -> Unit, onOpenSettings: ()
   val activity by settings.activity.collectAsStateWithLifecycle()
   val viewModel = recordViewModel()
   val ui by viewModel.ui.collectAsStateWithLifecycle()
-  MainScreen(activity, onRecord) { tab ->
-    when (tab) {
-      Tab.HOME -> HomeRoute(activity, settings::pick, onOpen, onOpenSettings)
-      Tab.HISTORY -> HistoryRoute(onOpen)
+  val tourSeen by settings.tourSeen.on.collectAsStateWithLifecycle()
+  val places = remember { TourPlaces() }
+  CompositionLocalProvider(LocalTourPlaces provides places.takeIf { !tourSeen }) {
+    MainScreen(activity, onRecord) { tab ->
+      when (tab) {
+        Tab.HOME -> HomeRoute(activity, settings::pick, onOpen, onOpenSettings)
+        Tab.HISTORY -> HistoryRoute(onOpen)
+      }
     }
+  }
+  if (!tourSeen && ui.loaded && ui.unfinished == null) {
+    Tour(places) { settings.tourSeen.set(true) }
   }
   ui.unfinished?.let {
     UnfinishedSheet(

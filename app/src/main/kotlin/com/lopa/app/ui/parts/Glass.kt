@@ -55,7 +55,7 @@ fun Modifier.behindGlass(source: GlassSource): Modifier =
 
 /**
  * A pane of glass with rounded corners. It blurs and bends [source] from Android 13, only blurs on
- * Android 12, and is nearly solid below that or without a [source], such as over a live map.
+ * Android 12, and is nearly solid below that or without a [source].
  */
 fun Modifier.glass(source: GlassSource?, radius: Dp, lifted: Boolean = true): Modifier = composed {
   val shape = RoundedCornerShape(radius)

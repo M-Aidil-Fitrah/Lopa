@@ -165,4 +165,18 @@
     <string name="try_voice">Coba suara</string>
     <string name="voice_missing">Suara bahasa Indonesia belum terpasang di HP ini</string>
     <string name="install_voice">Pasang suara</string>
+
+    <string name="skip_opening">Lopa, ketuk untuk lewati</string>
+    <string name="tour_activity">Pilih lari atau jalan</string>
+    <string name="tour_activity_text">Beranda dan rekaman ikut berganti</string>
+    <string name="tour_week">Ini lintasan mingguanmu</string>
+    <string name="tour_week_text">Garisnya memanjang setiap kali kamu lari atau jalan, dan mulai lagi tiap Senin</string>
+    <string name="tour_record">Tekan tombol ini untuk merekam</string>
+    <string name="tour_record_text">Peta, jarak, dan pace langsung berjalan</string>
+    <string name="tour_history">Lihat lagi di Riwayat</string>
+    <string name="tour_history_text">Setiap rekaman tersimpan dengan rute dan pace tiap km</string>
+    <string name="tour_skip">Lewati</string>
+    <string name="tour_next">Lanjut</string>
+    <string name="tour_done">Mulai</string>
+    <string name="tour_step">Langkah %1$d dari %2$d</string>
 </resources>
