@@ -13,6 +13,7 @@ import com.lopa.app.record.RunStatus
 import com.lopa.app.ui.splash.WithOpening
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Palette
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
       savedInstanceState == null &&
         session.state.value.status == RunStatus.IDLE &&
         session.justFinished.value == null
+    if (fresh) (application as LopaApp).run { scope.launch { sync.sendWaiting() } }
     setContent {
       LopaTheme {
         Surface(Modifier.fillMaxSize(), color = Palette.ground) {

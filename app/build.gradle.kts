@@ -61,6 +61,9 @@ kotlin {
   jvmToolchain(21)
 }
 
+// What the phone and the server say to each other, compiled into both.
+android.sourceSets["main"].kotlin.directories += "$rootDir/server/wire"
+
 room {
   schemaDirectory("$projectDir/schemas")
 }
@@ -90,6 +93,10 @@ dependencies {
   implementation(libs.androidx.room.runtime)
   ksp(libs.androidx.room.compiler)
 
+  // Sync
+  implementation(libs.androidx.work.runtime)
+  implementation(libs.kotlinx.serialization.json)
+
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests
@@ -99,6 +106,7 @@ dependencies {
   // Local tests: jUnit, coroutines, Android runner
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
+  testImplementation(libs.okhttp.mockwebserver)
   testImplementation(libs.androidx.sqlite.bundled.jvm) { isTransitive = false }
 
   // Instrumented tests: jUnit rules and runners

@@ -103,7 +103,7 @@ interface RecordingDao {
   fun recording(id: String): Flow<RecordingEntity?>
 
   @Query(
-    "UPDATE recording SET activity = :activity, name = :name, feel = :feel, updatedAtMs = :now WHERE id = :id"
+    "UPDATE recording SET activity = :activity, name = :name, feel = :feel, updatedAtMs = $NEWER WHERE id = :id"
   )
   suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?, now: Long)
 
@@ -120,7 +120,7 @@ interface RecordingDao {
   @Query("DELETE FROM split WHERE recordingId = :id") suspend fun deleteSplits(id: String)
 
   @Query(
-    "UPDATE recording SET deletedAtMs = :now, updatedAtMs = :now, name = NULL, feel = NULL WHERE id = :id"
+    "UPDATE recording SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL WHERE id = :id"
   )
   suspend fun markDeleted(id: String, now: Long)
 
@@ -131,4 +131,47 @@ interface RecordingDao {
     "SELECT * FROM recording WHERE endedAtMs IS NOT NULL AND deletedAtMs IS NULL ORDER BY startedAtMs DESC"
   )
   fun finished(): Flow<List<RecordingEntity>>
+
+  @Query("SELECT * FROM recording WHERE $UNSENT ORDER BY startedAtMs")
+  suspend fun unsent(): List<RecordingEntity>
+
+  @Query("SELECT COUNT(*) FROM recording WHERE $UNSENT") fun unsentCount(): Flow<Int>
+
+  @Query("SELECT * FROM point WHERE recordingId = :id ORDER BY id")
+  suspend fun points(id: String): List<PointEntity>
+
+  @Query("SELECT id, updatedAtMs, deletedAtMs FROM recording") suspend fun versions(): List<Version>
+
+  @Query("UPDATE recording SET syncedAtMs = :version WHERE id = :id")
+  suspend fun markSent(id: String, version: Long)
+
+  @Query("UPDATE recording SET syncedAtMs = NULL WHERE id = :id") suspend fun markUnsent(id: String)
+
+  @Transaction suspend fun markUnsent(ids: List<String>) = ids.forEach { markUnsent(it) }
+
+  /** Puts [recording] in the place of an older version of it. */
+  @Transaction
+  suspend fun replaceOlder(
+    recording: RecordingEntity,
+    points: List<PointEntity>,
+    splits: List<SplitEntity>,
+  ) {
+    val here = withDeleted(recording.id)
+    if (here != null && here.updatedAtMs >= recording.updatedAtMs) return
+    deleteForever(recording.id)
+    insert(recording)
+    insertPoints(points)
+    insertSplits(splits)
+  }
+
+  @Query("DELETE FROM recording WHERE id = :id") suspend fun deleteForever(id: String)
+
+  companion object {
+    /** Every version is newer than the one before, also when the clock of the phone runs back. */
+    private const val NEWER = "MAX(:now, updatedAtMs + 1)"
+    private const val UNSENT =
+      "endedAtMs IS NOT NULL AND (syncedAtMs IS NULL OR syncedAtMs < updatedAtMs)"
+  }
 }
+
+data class Version(val id: String, val updatedAtMs: Long, val deletedAtMs: Long?)

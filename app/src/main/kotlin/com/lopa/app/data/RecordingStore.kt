@@ -4,10 +4,14 @@ import com.lopa.app.route.RoutePoint
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
-/** Everything the app keeps on the phone. Every change stamps updatedAtMs, which later drives sync. */
+/**
+ * Everything the app keeps on the phone. Every change stamps updatedAtMs, which tells sync what to
+ * send. [onChange] is called when a finished recording is new, changed or deleted.
+ */
 class RecordingStore(
   private val dao: RecordingDao,
   private val now: () -> Long = System::currentTimeMillis,
+  private val onChange: () -> Unit = {},
 ) {
   suspend fun begin(activity: ActivityType, startedAtMs: Long): String {
     val id = UUID.randomUUID().toString()
@@ -23,8 +27,10 @@ class RecordingStore(
   /** Call after auto-pause, when the waiting time has been cut from the recording. */
   suspend fun cutPointTimes(id: String, movingMs: Long) = dao.cutPointTimes(id, movingMs)
 
-  suspend fun finish(id: String, endedAtMs: Long, checkpoint: Checkpoint) =
+  suspend fun finish(id: String, endedAtMs: Long, checkpoint: Checkpoint) {
     dao.finish(id, endedAtMs, checkpoint, now())
+    onChange()
+  }
 
   /** Deletes a recording for good, but only while it is unfinished. */
   suspend fun discard(id: String) = dao.deleteUnfinished(id)
@@ -43,9 +49,14 @@ class RecordingStore(
   /** One finished recording, or null once it is deleted. */
   fun recording(id: String): Flow<RecordingEntity?> = dao.recording(id)
 
-  suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?) =
+  suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?) {
     dao.edit(id, activity, name, feel, now())
+    onChange()
+  }
 
   /** Deletes a finished recording. Its route and splits are gone for good. */
-  suspend fun delete(id: String) = dao.delete(id, now())
+  suspend fun delete(id: String) {
+    dao.delete(id, now())
+    onChange()
+  }
 }

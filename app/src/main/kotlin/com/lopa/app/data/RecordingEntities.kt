@@ -18,7 +18,7 @@ enum class Feel {
   VERY_HARD,
 }
 
-/** One run or walk. [name] stays empty until the runner picks one other than the usual name. [syncedAtMs] stays empty, or older than [updatedAtMs], until it is uploaded. */
+/** One run or walk. [name] stays empty until the runner picks one other than the usual name. [syncedAtMs] is the [updatedAtMs] of the version that the server has. */
 @Entity(tableName = "recording")
 data class RecordingEntity(
   @PrimaryKey val id: String,

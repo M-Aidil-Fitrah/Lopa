@@ -9,11 +9,24 @@ import com.lopa.app.record.MotionSource
 import com.lopa.app.record.RecordingSession
 import com.lopa.app.record.StepSource
 import com.lopa.app.settings.Settings
+import com.lopa.app.sync.SyncAccount
+import com.lopa.app.sync.SyncCenter
+import com.lopa.app.sync.SyncWorker
+import kotlinx.coroutines.MainScope
 
 class LopaApp : Application() {
-  val store by lazy {
-    RecordingStore(
-      Room.databaseBuilder(this, LopaDatabase::class.java, "lopa.db").build().recordings()
+  /** For work that goes on when its screen closes. */
+  val scope = MainScope()
+
+  private val recordings by lazy {
+    Room.databaseBuilder(this, LopaDatabase::class.java, "lopa.db").build().recordings()
+  }
+  val store by lazy { RecordingStore(recordings, onChange = { sync.changed() }) }
+  val sync by lazy {
+    SyncCenter(
+      recordings,
+      SyncAccount(getSharedPreferences("sync", MODE_PRIVATE)),
+      schedule = { SyncWorker.schedule(this) },
     )
   }
   val session = RecordingSession()
