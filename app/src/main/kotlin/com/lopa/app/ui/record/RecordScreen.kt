@@ -212,7 +212,7 @@ private fun RunningScreen(
     }
   Page {
     Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
-    Text(gpsText(run.accuracyM.takeIf { run.signal == GpsSignal.GOOD || run.signal == GpsSignal.WEAK }))
+    Text(gpsText(run))
     if (run.distanceFromSteps) Text(stringResource(R.string.distance_from_steps))
     Number(
       R.string.distance,
@@ -299,6 +299,15 @@ private fun MainButton(@StringRes label: Int, enabled: Boolean = true, onClick: 
     Text(stringResource(label))
   }
 }
+
+@Composable
+private fun gpsText(run: RunState): String =
+  when (run.signal) {
+    GpsSignal.LOST -> stringResource(R.string.gps_weak)
+    GpsSignal.SEARCHING -> stringResource(R.string.gps_searching)
+    GpsSignal.GOOD,
+    GpsSignal.WEAK -> gpsText(run.accuracyM)
+  }
 
 @Composable
 private fun gpsText(accuracyM: Float?): String =
