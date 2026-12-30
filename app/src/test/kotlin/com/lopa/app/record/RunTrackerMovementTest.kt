@@ -67,6 +67,32 @@ class RunTrackerMovementTest {
     assertEquals(63_000, now().movingMs)
   }
 
+  /** Seen on a POCO X7 Pro indoors: GPS says 0 m/s and nine steps arrive at once, six seconds late. */
+  @Test
+  fun continuingSurvivesAStepSensorThatWakesUpLate() {
+    run(seconds = 60, stepsPerSecond = 2)
+    stand(seconds = 10)
+    tracker.resume(second * 1000L)
+    stand(seconds = 6)
+    step(9)
+    repeat(10) {
+      stand(seconds = 1)
+      step(2)
+    }
+    assertEquals(RunStatus.RECORDING, now().status)
+    assertEquals(76_000, now().movingMs)
+    assertEquals(120 + 29, now().steps)
+  }
+
+  @Test
+  fun waitingAtTheStartIsNotCounted() {
+    stand(seconds = 30)
+    assertEquals(RunStatus.AUTO_PAUSED, now().status)
+    assertEquals(0, now().movingMs)
+    run(seconds = 60)
+    assertEquals(59_000, now().movingMs)
+  }
+
   @Test
   fun stepsMeasureTheWayWithoutGps() {
     run(seconds = 100, stepsPerSecond = 2)

@@ -141,13 +141,13 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   fun movingAt(nowMs: Long): Long =
     if (status == RunStatus.RECORDING) movingBeforeMs + nowMs - movingSinceMs else movingBeforeMs
 
-  private fun beginSegment(nowMs: Long) {
+  private fun beginSegment(nowMs: Long, moving: Boolean = false) {
     status = RunStatus.RECORDING
     movingSinceMs = nowMs
     lastPointInSegmentMs = null
     stepsSinceGoodPoint = 0
     filter.resetAnchor()
-    movement.reset(nowMs)
+    movement.reset(nowMs, moving)
   }
 
   private fun endSegment(nowMs: Long, stoppedMs: Long) {
@@ -159,7 +159,7 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   /** Continues from the first sign of moving, measuring from where the runner was then. */
   private fun resumeIfMoving(before: GpsPoint?) {
     val sinceMs = movement.movingAgainSince() ?: return
-    beginSegment(sinceMs)
+    beginSegment(sinceMs, moving = true)
     if (before != null && before.elapsedMs >= sinceMs) filter.add(before)
   }
 

@@ -18,6 +18,14 @@ class MovementDetectorTest {
   }
 
   @Test
+  fun settingOffGetsMoreTime() {
+    for (second in 1..15) detector.onPoint(point(0.0, second, speed = 0f))
+    assertNull(detector.stillSince(15_000))
+    detector.onPoint(point(0.0, 16, speed = 0f))
+    assertEquals(0L, detector.stillSince(16_000))
+  }
+
+  @Test
   fun lostGpsAloneIsNotStandingStill() {
     detector.onPoint(point(0.0, 1, speed = 3f))
     assertNull(detector.stillSince(60_000))

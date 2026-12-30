@@ -8,9 +8,14 @@ class MovementDetector {
   private var gpsKnownUntilMs = 0L
   private var previous: GpsPoint? = null
   private var stepsWork = false
+  private var settingOff = true
 
-  /** Forgets earlier signs. Call whenever the recording starts, stops or continues. */
-  fun reset(nowMs: Long) {
+  /**
+   * Forgets earlier signs. Call whenever the recording starts, stops or continues, and say whether
+   * the runner is already [moving] then.
+   */
+  fun reset(nowMs: Long, moving: Boolean = false) {
+    settingOff = !moving
     lastSignMs = nowMs
     gpsKnownUntilMs = nowMs
     gps.clear()
@@ -28,24 +33,30 @@ class MovementDetector {
       gps.clear()
     } else {
       gps.add(p.elapsedMs)
-      lastSignMs = maxOf(lastSignMs, p.elapsedMs)
+      sawMovement(p.elapsedMs)
     }
   }
 
   fun onStep(elapsedMs: Long) {
     stepsWork = true
     steps.add(elapsedMs)
-    lastSignMs = maxOf(lastSignMs, elapsedMs)
+    sawMovement(elapsedMs)
   }
 
   /** When the runner stopped, or null while they move or when it is impossible to tell. */
   fun stillSince(nowMs: Long): Long? {
     val known = stepsWork || nowMs - gpsKnownUntilMs <= GPS_FRESH_MS
-    return lastSignMs.takeIf { known && nowMs - it > STILL_AFTER_MS }
+    val patienceMs = if (settingOff) SETTING_OFF_MS else STILL_AFTER_MS
+    return lastSignMs.takeIf { known && nowMs - it > patienceMs }
   }
 
   /** When the runner started moving again, or null while there are not enough signs of it. */
   fun movingAgainSince(): Long? = listOfNotNull(gps.sinceMs(), steps.sinceMs()).minOrNull()
+
+  private fun sawMovement(atMs: Long) {
+    settingOff = false
+    lastSignMs = maxOf(lastSignMs, atMs)
+  }
 
   /** Signs that follow each other closely. */
   private class Streak {
@@ -72,6 +83,9 @@ class MovementDetector {
   private companion object {
     const val MOVING_MPS = 0.7
     const val STILL_AFTER_MS = 5_000
+
+    /** Step sensors stay silent for about the first ten steps, then report them all at once. */
+    const val SETTING_OFF_MS = 15_000
     const val GPS_FRESH_MS = 3_000
     const val MAX_PAUSE_MS = 3_000
     const val SIGNS_NEEDED = 2
