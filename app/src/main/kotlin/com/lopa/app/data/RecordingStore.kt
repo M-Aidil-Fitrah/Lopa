@@ -35,4 +35,13 @@ class RecordingStore(
   suspend fun splits(id: String): List<Split> = dao.splits(id).map { Split(it.km, it.movingMs) }
 
   fun finished(): Flow<List<RecordingEntity>> = dao.finished()
+
+  /** One finished recording, or null once it is deleted. */
+  fun recording(id: String): Flow<RecordingEntity?> = dao.recording(id)
+
+  suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?) =
+    dao.edit(id, activity, name, feel, now())
+
+  /** Deletes a finished recording. Its route and splits are gone for good. */
+  suspend fun delete(id: String) = dao.delete(id, now())
 }

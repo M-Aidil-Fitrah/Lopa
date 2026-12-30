@@ -125,6 +125,66 @@ class RecordingStoreTest {
     assertEquals(emptyList<Split>(), store.splits(id))
   }
 
+  @Test
+  fun editChangesWhatTheRunnerChose() = runBlocking {
+    val id = finishedRun(startedAtMs = 1_000)
+    now = 7_000
+    store.edit(id, ActivityType.WALK, name = "Keliling kampung", feel = Feel.HARD)
+
+    val edited = store.recording(id).first()!!
+    assertEquals(ActivityType.WALK, edited.activity)
+    assertEquals("Keliling kampung", edited.name)
+    assertEquals(Feel.HARD, edited.feel)
+    assertEquals(7_000, edited.updatedAtMs)
+    assertEquals(10.0, edited.distanceM, 0.0)
+  }
+
+  @Test
+  fun editCanClearNameAndFeel() = runBlocking {
+    val id = finishedRun(startedAtMs = 1_000)
+    store.edit(id, ActivityType.RUN, name = "Lomba", feel = Feel.VERY_HARD)
+    store.edit(id, ActivityType.RUN, name = null, feel = null)
+
+    val edited = store.recording(id).first()!!
+    assertNull(edited.name)
+    assertNull(edited.feel)
+  }
+
+  @Test
+  fun unfinishedRunIsNotOpenedAsARecording() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    assertNull(store.recording(id).first())
+  }
+
+  @Test
+  fun deletedRunIsGoneFromTheApp() = runBlocking {
+    val kept = finishedRun(startedAtMs = 1_000)
+    val id = finishedRun(startedAtMs = 2_000)
+    store.delete(id)
+
+    assertEquals(listOf(kept), store.finished().first().map { it.id })
+    assertNull(store.recording(id).first())
+  }
+
+  @Test
+  fun deletedRunLeavesOnlyAMarkForSync() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    val totals = Checkpoint(1_100.0, 360_000, 1, 0, 0, listOf(Split(1, 340_000)))
+    store.save(id, listOf(point(id)), totals)
+    store.finish(id, 2_000, totals)
+    store.edit(id, ActivityType.RUN, name = "Rahasia", feel = Feel.EASY)
+    now = 8_000
+    store.delete(id)
+
+    assertEquals(0, db.recordings().pointCount(id))
+    assertEquals(emptyList<Split>(), store.splits(id))
+    val mark = db.recordings().withDeleted(id)!!
+    assertEquals(8_000L, mark.deletedAtMs)
+    assertEquals(8_000, mark.updatedAtMs)
+    assertNull(mark.name)
+    assertNull(mark.feel)
+  }
+
   private suspend fun finishedRun(startedAtMs: Long): String {
     val id = store.begin(ActivityType.RUN, startedAtMs)
     store.finish(id, startedAtMs + 500, Checkpoint(10.0, 500, 0, 0))

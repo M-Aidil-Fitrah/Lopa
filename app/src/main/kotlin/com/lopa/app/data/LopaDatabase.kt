@@ -1,5 +1,6 @@
 package com.lopa.app.data
 
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -9,7 +10,11 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-@Database(entities = [RecordingEntity::class, PointEntity::class, SplitEntity::class], version = 1)
+@Database(
+  entities = [RecordingEntity::class, PointEntity::class, SplitEntity::class],
+  version = 2,
+  autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class LopaDatabase : RoomDatabase() {
   abstract fun recordings(): RecordingDao
 }
@@ -87,6 +92,36 @@ interface RecordingDao {
 
   @Query("SELECT COUNT(*) FROM point WHERE recordingId = :id")
   suspend fun pointCount(id: String): Int
+
+  @Query(
+    "SELECT * FROM recording WHERE id = :id AND endedAtMs IS NOT NULL AND deletedAtMs IS NULL"
+  )
+  fun recording(id: String): Flow<RecordingEntity?>
+
+  @Query(
+    "UPDATE recording SET activity = :activity, name = :name, feel = :feel, updatedAtMs = :now WHERE id = :id"
+  )
+  suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?, now: Long)
+
+  /** Keeps the row as a mark for sync, but nothing the runner wrote and no route. */
+  @Transaction
+  suspend fun delete(id: String, now: Long) {
+    deletePoints(id)
+    deleteSplits(id)
+    markDeleted(id, now)
+  }
+
+  @Query("DELETE FROM point WHERE recordingId = :id") suspend fun deletePoints(id: String)
+
+  @Query("DELETE FROM split WHERE recordingId = :id") suspend fun deleteSplits(id: String)
+
+  @Query(
+    "UPDATE recording SET deletedAtMs = :now, updatedAtMs = :now, name = NULL, feel = NULL WHERE id = :id"
+  )
+  suspend fun markDeleted(id: String, now: Long)
+
+  @Query("SELECT * FROM recording WHERE id = :id")
+  suspend fun withDeleted(id: String): RecordingEntity?
 
   @Query(
     "SELECT * FROM recording WHERE endedAtMs IS NOT NULL AND deletedAtMs IS NULL ORDER BY startedAtMs DESC"

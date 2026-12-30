@@ -1,0 +1,70 @@
+package com.lopa.app.data
+
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** Opens a database file made by an older version of the app. */
+class MigrationTest {
+
+  @get:Rule val folder = TemporaryFolder()
+
+  @Test
+  fun recordingsFromVersionOneSurvive() = runBlocking {
+    val file = File(folder.root, "lopa.db")
+    val old = BundledSQLiteDriver().open(file.path)
+    createStatements(version = 1).forEach { old.execSQL(it) }
+    old.execSQL(
+      "INSERT INTO recording VALUES ('old', 'WALK', 1000, 2000, 4630.5, 1500000, 1, 900, 6100, 2000, NULL, NULL)"
+    )
+    old.execSQL("INSERT INTO point VALUES (1, 'old', 0, 1000, 1000, 5.5, 95.3, NULL, 2.0, 1.4)")
+    old.execSQL("INSERT INTO split VALUES ('old', 1, 340000)")
+    old.execSQL("PRAGMA user_version = 1")
+    old.close()
+
+    val db = open(file)
+    val store = RecordingStore(db.recordings())
+    val run = store.finished().first().single()
+    assertEquals("old", run.id)
+    assertEquals(4630.5, run.distanceM, 0.0)
+    assertEquals(6_100, run.steps)
+    assertNull(run.name)
+    assertNull(run.feel)
+    assertEquals(1, db.recordings().pointCount("old"))
+    assertEquals(listOf(Split(1, 340_000)), store.splits("old"))
+    db.close()
+  }
+
+  private fun open(file: File): LopaDatabase {
+    val context =
+      object : ContextWrapper(null) {
+        override fun getApplicationContext(): Context = this
+
+        override fun getDatabasePath(name: String): File = file
+      }
+    return Room.databaseBuilder(context, LopaDatabase::class.java, file.name)
+      .setDriver(BundledSQLiteDriver())
+      .build()
+  }
+
+  /** The exact tables of [version], from the schema that Room saved when that version was built. */
+  private fun createStatements(version: Int): List<String> {
+    val schema = File("schemas/${LopaDatabase::class.java.name}/$version.json").readText()
+    val table = Regex("\"tableName\": \"(\\w+)\",\\s+\"createSql\": \"(.+?)\"")
+    val index = Regex("\"createSql\": \"(CREATE INDEX .+?)\"")
+    val setup = Regex("\"((?:CREATE TABLE IF NOT EXISTS|INSERT OR REPLACE INTO) room_master_table .+?)\"")
+    return table.findAll(schema).map { it.groupValues[2].replace("\${TABLE_NAME}", it.groupValues[1]) }.toList() +
+      index.findAll(schema).map { it.groupValues[1].replace("\${TABLE_NAME}", "point") } +
+      setup.findAll(schema).map { it.groupValues[1] }
+  }
+}

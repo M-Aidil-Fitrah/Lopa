@@ -10,7 +10,15 @@ enum class ActivityType {
   WALK,
 }
 
-/** One run or walk. [syncedAtMs] stays empty, or older than [updatedAtMs], until it is uploaded. */
+/** How the runner felt, picked after finishing. */
+enum class Feel {
+  EASY,
+  RIGHT,
+  HARD,
+  VERY_HARD,
+}
+
+/** One run or walk. [name] stays empty until the runner picks one other than the usual name. [syncedAtMs] stays empty, or older than [updatedAtMs], until it is uploaded. */
 @Entity(tableName = "recording")
 data class RecordingEntity(
   @PrimaryKey val id: String,
@@ -25,6 +33,8 @@ data class RecordingEntity(
   val updatedAtMs: Long,
   val deletedAtMs: Long? = null,
   val syncedAtMs: Long? = null,
+  val name: String? = null,
+  val feel: Feel? = null,
 )
 
 /** A raw GPS point. [segment] goes up after every pause, so routes do not join across it. */
