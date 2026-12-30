@@ -101,4 +101,4 @@ private fun EditScreen(
 
 @Preview(name = "ubah", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
-private fun EditPreview() = LopaTheme(darkTheme = true) { Surface { EditScreen(previewRun) } }
+private fun EditPreview() = LopaTheme { Surface { EditScreen(previewRun) } }

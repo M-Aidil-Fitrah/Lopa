@@ -189,7 +189,7 @@ private fun PaceRow(bar: PaceBar) {
 
 @Preview(name = "detail", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
-private fun DetailPreview() = LopaTheme(darkTheme = true) {
+private fun DetailPreview() = LopaTheme {
   val splits =
     listOf(340, 332, 325, 318, 321, 312, 306, 298).mapIndexed { i, s -> Split(i + 1, s * 1_000L) }
   Surface { DetailScreen(previewRun, paceBars(splits, 8_460.0, 2_552_000 + 140_000)) }
@@ -197,7 +197,7 @@ private fun DetailPreview() = LopaTheme(darkTheme = true) {
 
 @Preview(name = "detail jalan", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
-private fun WalkDetailPreview() = LopaTheme(darkTheme = true) {
+private fun WalkDetailPreview() = LopaTheme {
   val walk =
     previewRun.copy(activity = ActivityType.WALK, distanceM = 460.0, movingMs = 330_000, feel = null)
   Surface { DetailScreen(walk, paceBars(emptyList(), walk.distanceM, walk.movingMs)) }

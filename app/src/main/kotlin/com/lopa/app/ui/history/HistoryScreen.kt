@@ -262,7 +262,7 @@ private fun colorOf(activity: ActivityType): Color =
 
 @Preview(name = "riwayat", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
-private fun HistoryPreview() = LopaTheme(darkTheme = true) {
+private fun HistoryPreview() = LopaTheme {
   fun recording(start: String, meters: Double, minutes: Long, walk: Boolean = false, name: String? = null) =
     RecordingEntity(
       id = start,
@@ -291,6 +291,6 @@ private fun HistoryPreview() = LopaTheme(darkTheme = true) {
 
 @Preview(name = "riwayat kosong", widthDp = 412, heightDp = 400, showBackground = true)
 @Composable
-private fun EmptyHistoryPreview() = LopaTheme(darkTheme = true) {
+private fun EmptyHistoryPreview() = LopaTheme {
   Surface { HistoryScreen(emptyList(), LocalDate.of(2026, 12, 30)) }
 }

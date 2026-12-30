@@ -129,7 +129,7 @@ private fun summaryOf(recording: RecordingEntity): String {
 
 @Preview(name = "simpan", widthDp = 412, heightDp = 915, showBackground = true)
 @Composable
-private fun SavePreview() = LopaTheme(darkTheme = true) { Surface { SaveScreen(previewRun) } }
+private fun SavePreview() = LopaTheme { Surface { SaveScreen(previewRun) } }
 
 internal val previewRun =
   RecordingEntity(
