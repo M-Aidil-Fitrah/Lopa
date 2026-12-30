@@ -10,6 +10,9 @@ data class GpsPoint(
   val speedMps: Float?,
 )
 
+/** Points less accurate than this do not count towards distance. */
+internal const val MAX_ACCURACY_M = 25f
+
 /** Turns raw GPS points into distance, leaving out noise, jumps and paused stretches. */
 class PointFilter {
   private var counted: GpsPoint? = null
@@ -56,7 +59,6 @@ class PointFilter {
   }
 
   private companion object {
-    const val MAX_ACCURACY_M = 25f
     const val MAX_SPEED_MPS = 12.0
     const val MIN_STEP_M = 4.0
     const val REJECTS_BEFORE_MOVING = 3
