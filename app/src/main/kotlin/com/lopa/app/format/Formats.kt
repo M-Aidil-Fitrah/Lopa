@@ -23,4 +23,6 @@ fun paceSecPerKm(meters: Double, ms: Long): Int? =
 fun formatPace(secPerKm: Int?): String =
   if (secPerKm == null) "--:--" else "${secPerKm / 60}:${twoDigits((secPerKm % 60).toLong())}"
 
+fun kilometreInProgress(meters: Double): Int = (meters / 1000).toInt() + 1
+
 private fun twoDigits(value: Long): String = value.toString().padStart(2, '0')

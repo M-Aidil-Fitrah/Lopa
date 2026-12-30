@@ -37,4 +37,11 @@ class FormatsTest {
     assertEquals("--:--", formatPace(paceSecPerKm(49.9, 20_000)))
     assertEquals("6:40", formatPace(paceSecPerKm(50.0, 20_000)))
   }
+
+  @Test
+  fun kilometreInProgressStartsAtOne() {
+    assertEquals(1, kilometreInProgress(0.0))
+    assertEquals(1, kilometreInProgress(999.9))
+    assertEquals(5, kilometreInProgress(4630.0))
+  }
 }

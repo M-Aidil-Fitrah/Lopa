@@ -1,31 +1,24 @@
 package com.lopa.app
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.lopa.app.ui.record.RecordRoute
+import com.lopa.app.ui.runs.RunsRoute
 
 @Composable
 fun MainNavigation() {
   val backStack = rememberNavBackStack(Record)
+  val back: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
   NavDisplay(
     backStack = backStack,
-    onBack = { backStack.removeLastOrNull() },
+    onBack = back,
     entryProvider =
       entryProvider {
-        entry<Record> {
-          Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
-          }
-        }
+        entry<Record> { RecordRoute(onOpenRecordings = { backStack.add(Recordings) }) }
+        entry<Recordings> { RunsRoute(onBack = back) }
       },
   )
 }
