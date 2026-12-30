@@ -1,0 +1,40 @@
+package com.lopa.app.format
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FormatsTest {
+
+  @Test
+  fun distanceRoundsDownWithComma() {
+    assertEquals("0,00", formatDistanceKm(0.0))
+    assertEquals("3,46", formatDistanceKm(3469.9))
+    assertEquals("12,05", formatDistanceKm(12050.0))
+  }
+
+  @Test
+  fun durationShowsHoursOnlyWhenNeeded() {
+    assertEquals("0:34", formatDuration(34_000))
+    assertEquals("18:56", formatDuration(1_136_999))
+    assertEquals("59:59", formatDuration(3_599_999))
+    assertEquals("1:02:09", formatDuration(3_729_000))
+  }
+
+  @Test
+  fun paceMatchesDesignNumbers() {
+    assertEquals("5:28", formatPace(paceSecPerKm(3460.0, 1_136_000)))
+    assertEquals("5:28", formatPace(paceSecPerKm(4000.0, 1_311_000)))
+    assertEquals("5:20", formatPace(paceSecPerKm(8020.0, 2_563_000)))
+  }
+
+  @Test
+  fun paceRoundsUpToTheNextMinute() {
+    assertEquals("6:00", formatPace(paceSecPerKm(1000.0, 359_600)))
+  }
+
+  @Test
+  fun paceIsBlankBeforeFiftyMetres() {
+    assertEquals("--:--", formatPace(paceSecPerKm(49.9, 20_000)))
+    assertEquals("6:40", formatPace(paceSecPerKm(50.0, 20_000)))
+  }
+}
