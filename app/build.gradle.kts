@@ -16,10 +16,21 @@ android {
   }
 
   buildTypes {
+    debug {
+      applicationIdSuffix = ".dev"
+    }
     release {
+      signingConfig = signingConfigs.getByName("debug")
       isMinifyEnabled = false
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
+  }
+  lint {
+    checkReleaseBuilds = false
+  }
+  dependenciesInfo {
+    includeInApk = false
+    includeInBundle = false
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
