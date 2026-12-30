@@ -115,6 +115,11 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
     addDistance(meters, elapsedMs)
   }
 
+  fun onMotion(motion: Motion) {
+    movement.onMotion(motion)
+    if (status == RunStatus.AUTO_PAUSED) resumeIfMoving(lastSeen)
+  }
+
   fun state(nowMs: Long): RunState {
     val movingMs = movingAt(nowMs)
     val signal = signalAt(nowMs)

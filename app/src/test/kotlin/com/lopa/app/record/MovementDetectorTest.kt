@@ -26,6 +26,33 @@ class MovementDetectorTest {
   }
 
   @Test
+  fun shakingBodyIsMoving() {
+    for (second in 1..66) {
+      detector.onMotion(Motion(second * 1000L, strength = if (second <= 60) 1.2 else 0.05))
+      if (second <= 65) assertNull(detector.stillSince(second * 1000L))
+    }
+    assertEquals(60_000L, detector.stillSince(66_000))
+  }
+
+  @Test
+  fun shakingBodyMovesAgainAtOnce() {
+    detector.onMotion(Motion(20_000, strength = 1.2))
+    assertNull(detector.movingAgainSince())
+    detector.onMotion(Motion(21_000, strength = 1.2))
+    assertEquals(20_000L, detector.movingAgainSince())
+  }
+
+  @Test
+  fun touchingThePhoneIsNotMoving() {
+    for (second in 1..10) detector.onMotion(Motion(second * 1000L, strength = 1.2))
+    for (second in 11..20) {
+      detector.onMotion(Motion(second * 1000L, strength = if (second == 14) 1.5 else 0.05))
+    }
+    assertEquals(10_000L, detector.stillSince(20_000))
+    assertNull(detector.movingAgainSince())
+  }
+
+  @Test
   fun lostGpsAloneIsNotStandingStill() {
     detector.onPoint(point(0.0, 1, speed = 3f))
     assertNull(detector.stillSince(60_000))

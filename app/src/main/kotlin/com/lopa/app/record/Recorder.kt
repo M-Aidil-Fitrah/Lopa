@@ -28,6 +28,7 @@ class Recorder(
   private val wallMs: () -> Long,
   private val scope: CoroutineScope,
   private val steps: Flow<Long> = emptyFlow(),
+  private val motion: Flow<Motion> = emptyFlow(),
   private val autoPause: () -> Boolean = { true },
 ) {
   private class Active(val id: String, val tracker: RunTracker, var segment: Int) {
@@ -55,6 +56,7 @@ class Recorder(
         scope.launch {
           launch { collectPoints(run) }
           launch { steps.collect(run.tracker::onStep) }
+          launch { motion.collect(run.tracker::onMotion) }
           keepTime(run)
         }
       true

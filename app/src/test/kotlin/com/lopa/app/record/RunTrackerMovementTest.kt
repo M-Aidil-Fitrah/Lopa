@@ -84,6 +84,32 @@ class RunTrackerMovementTest {
     assertEquals(120 + 29, now().steps)
   }
 
+  /** Seen on a POCO X7 Pro: a slow walk at 0.4 m/s, while the step sensor stays silent. */
+  @Test
+  fun slowWalkIsMeasured() {
+    repeat(60) {
+      second++
+      northM += 0.4
+      tracker.onPoint(point(northM, second, accuracy = 1.5f, speed = 0.4f))
+      tracker.onMotion(Motion(second * 1000L, strength = 1.0))
+      tracker.pauseIfStill(second * 1000L)
+    }
+    assertEquals(RunStatus.RECORDING, now().status)
+    assertEquals(60_000, now().movingMs)
+    assertEquals(24.0, now().distanceM, 4.1)
+  }
+
+  @Test
+  fun bodyMovementEndsAnAutoPause() {
+    run(seconds = 60)
+    stand(seconds = 10)
+    repeat(2) {
+      second++
+      tracker.onMotion(Motion(second * 1000L, strength = 1.0))
+    }
+    assertEquals(RunStatus.RECORDING, now().status)
+  }
+
   @Test
   fun waitingAtTheStartIsNotCounted() {
     stand(seconds = 30)

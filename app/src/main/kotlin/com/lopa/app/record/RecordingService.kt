@@ -39,6 +39,7 @@ class RecordingService : Service() {
       wallMs = System::currentTimeMillis,
       scope = scope,
       steps = app.steps.steps(),
+      motion = app.motion.motion(),
       autoPause = { app.settings.autoPause.on.value },
     )
   }
