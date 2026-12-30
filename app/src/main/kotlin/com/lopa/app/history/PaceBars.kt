@@ -21,7 +21,8 @@ fun paceBars(splits: List<Split>, distanceM: Double, movingMs: Long): List<PaceB
 }
 
 private const val KILOMETRE_M = 1000.0
-private const val SHORTEST_BAR = 0.25f
+/** The length of the bar of the slowest kilometre. */
+const val SHORTEST_BAR = 0.25f
 
 /** Differences of a few seconds stay small on screen. */
 private const val SMALLEST_RANGE_S = 30

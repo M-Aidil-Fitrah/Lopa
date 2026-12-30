@@ -89,9 +89,10 @@
     <string name="allow_notifications">Izinkan notifikasi</string>
     <string name="need_battery">Hemat baterai bisa menghentikan rekaman saat layar mati</string>
     <string name="allow_battery">Matikan untuk Lopa</string>
-    <string name="need_xiaomi">Xiaomi, Redmi, dan POCO: nyalakan Mulai otomatis, lalu pilih baterai tanpa batasan</string>
     <string name="xiaomi_autostart">Mulai otomatis</string>
+    <string name="xiaomi_autostart_detail">Nyalakan untuk Lopa</string>
     <string name="xiaomi_battery">Baterai</string>
+    <string name="xiaomi_battery_detail">Pilih tanpa batasan untuk Lopa</string>
 
     <string name="unfinished_run">Lari tadi belum disimpan</string>
     <string name="unfinished_walk">Jalan tadi belum disimpan</string>
@@ -106,7 +107,8 @@
     <string name="history">Riwayat</string>
     <string name="back">Kembali</string>
     <string name="no_recordings">Belum ada rekaman. Rekaman yang selesai muncul di sini.</string>
-    <string name="recording_check">%1$d titik GPS, celah terpanjang %2$d detik</string>
+    <string name="gps_points">Titik GPS</string>
+    <string name="points_and_gap">%1$s, celah %2$d detik</string>
     <string name="need_steps">Langkah dipakai menghitung jarak saat GPS lemah</string>
     <string name="allow_steps">Izinkan langkah</string>
 
@@ -144,7 +146,6 @@
     <string name="edit">Ubah</string>
     <string name="edit_recording">Ubah rekaman</string>
     <string name="kind">Jenis</string>
-    <string name="felt">Rasanya: %1$s</string>
     <string name="pace_by_km">Pace tiap km</string>
     <string name="longer_is_faster">makin panjang makin cepat</string>
     <string name="delete">Hapus</string>
@@ -156,6 +157,11 @@
     <string name="auto_pause_detail">Waktu berhenti lebih dari 5 detik tidak dihitung</string>
     <string name="voice">Suara tiap km</string>
     <string name="voice_detail">Menyebutkan pace setiap selesai 1 km</string>
+    <string name="while_recording">Saat merekam</string>
+    <string name="keep_screen_on">Layar tetap nyala</string>
+    <string name="keep_screen_on_detail">Lebih boros baterai</string>
+    <string name="keep_recording_alive">Supaya rekaman tidak terputus</string>
+    <string name="kilo_voice">Suara Kilo</string>
     <string name="try_voice">Coba suara</string>
     <string name="voice_missing">Suara bahasa Indonesia belum terpasang di HP ini</string>
     <string name="install_voice">Pasang suara</string>

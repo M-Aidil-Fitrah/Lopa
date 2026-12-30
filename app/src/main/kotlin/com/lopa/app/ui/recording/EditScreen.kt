@@ -1,28 +1,21 @@
 package com.lopa.app.ui.recording
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -34,7 +27,13 @@ import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Feel
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.nameToSave
+import com.lopa.app.ui.parts.ActivitySwitch
+import com.lopa.app.ui.parts.BigButton
+import com.lopa.app.ui.parts.Labelled
+import com.lopa.app.ui.parts.ScreenTitle
 import com.lopa.app.ui.theme.LopaTheme
+import com.lopa.app.ui.theme.Palette
+import com.lopa.app.ui.theme.color
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,39 +65,34 @@ private fun EditScreen(
   var feel by rememberSaveable { mutableStateOf(recording.feel) }
   val usual = usualName(activity, recording.startedAtMs)
 
-  Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-      Text(stringResource(R.string.edit_recording), style = MaterialTheme.typography.headlineMedium)
-      TextButton(onBack) { Text(stringResource(R.string.cancel)) }
-    }
+  Column(Modifier.fillMaxSize().background(Palette.ground).navigationBarsPadding().imePadding()) {
+    ScreenTitle(
+      R.drawable.ic_close,
+      stringResource(R.string.cancel),
+      stringResource(R.string.edit_recording),
+      onBack,
+    )
     Column(
-      Modifier.weight(1f).verticalScroll(rememberScrollState()),
+      Modifier.weight(1f)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp, vertical = 8.dp),
       Arrangement.spacedBy(24.dp),
     ) {
-      Column {
-        Text(stringResource(R.string.kind), style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          ActivityType.entries.forEach { option ->
-            FilterChip(
-              selected = option == activity,
-              onClick = { activity = option },
-              label = { Text(stringResource(labelOf(option))) },
-            )
-          }
-        }
+      Labelled(stringResource(R.string.kind)) {
+        ActivitySwitch(activity, { activity = it }, Modifier.fillMaxWidth(), height = 56.dp)
       }
       NameField(name ?: usual, usual) { name = it }
-      FeelChips(feel) { feel = it }
+      FeelPills(feel) { feel = it }
     }
-    Button(
+    BigButton(
+      stringResource(R.string.save),
       { onSave(activity, nameToSave(name, usual), feel) },
-      Modifier.fillMaxWidth().heightIn(min = 56.dp),
-    ) {
-      Text(stringResource(R.string.save))
-    }
+      Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+      activity.color,
+    )
   }
 }
 
-@Preview(name = "ubah", widthDp = 412, heightDp = 915, showBackground = true)
+@Preview(name = "ubah", widthDp = 412, heightDp = 915)
 @Composable
-private fun EditPreview() = LopaTheme { Surface { EditScreen(previewRun) } }
+private fun EditPreview() = LopaTheme { EditScreen(previewRun) }

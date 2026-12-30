@@ -1,19 +1,23 @@
 package com.lopa.app.ui.recording
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,7 +25,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -38,7 +50,14 @@ import com.lopa.app.format.formatPace
 import com.lopa.app.format.nameToSave
 import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.ui.Confirm
+import com.lopa.app.ui.kilo.Kilo
+import com.lopa.app.ui.kilo.KiloPose
+import com.lopa.app.ui.parts.BigButton
+import com.lopa.app.ui.parts.ScreenTitle
 import com.lopa.app.ui.theme.LopaTheme
+import com.lopa.app.ui.theme.Numbers
+import com.lopa.app.ui.theme.Palette
+import com.lopa.app.ui.theme.color
 import kotlinx.coroutines.launch
 
 /** Opens after finishing. The recording is already saved, so leaving this screen loses nothing. */
@@ -49,6 +68,7 @@ fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
   WithRecording(id, onGone) { recording ->
     SaveScreen(
       recording,
+      onClose = onSaved,
       onSave = { name, feel ->
         scope.launch {
           app.store.edit(id, recording.activity, name, feel)
@@ -63,6 +83,7 @@ fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
 @Composable
 private fun SaveScreen(
   recording: RecordingEntity,
+  onClose: () -> Unit = {},
   onSave: (String?, Feel?) -> Unit = { _, _ -> },
   onDiscard: () -> Unit = {},
 ) {
@@ -73,35 +94,40 @@ private fun SaveScreen(
   val run = recording.activity == ActivityType.RUN
   val km = formatDistanceKm(recording.distanceM)
 
-  Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), Arrangement.spacedBy(16.dp)) {
+  val save = { onSave(nameToSave(name, usual), feel) }
+  Column(Modifier.fillMaxSize().background(Palette.ground).navigationBarsPadding().imePadding()) {
+    ScreenTitle(
+      R.drawable.ic_close,
+      stringResource(R.string.close),
+      stringResource(if (run) R.string.run_done else R.string.walk_done),
+      onClose,
+    )
     Column(
-      Modifier.weight(1f).verticalScroll(rememberScrollState()),
+      Modifier.weight(1f)
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp, vertical = 8.dp),
       Arrangement.spacedBy(24.dp),
     ) {
-      Text(
-        stringResource(if (run) R.string.run_done else R.string.walk_done),
-        style = MaterialTheme.typography.headlineMedium,
-      )
-      Surface(
-        Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.primaryContainer,
-        shape = MaterialTheme.shapes.large,
-      ) {
-        Column(Modifier.padding(20.dp)) {
-          Text(stringResource(R.string.kilometres, km), style = MaterialTheme.typography.displayMedium)
-          Text(summaryOf(recording), style = MaterialTheme.typography.titleMedium)
-        }
-      }
+      Result(recording)
       NameField(name ?: usual, usual) { name = it }
-      FeelChips(feel) { feel = it }
+      FeelPills(feel) { feel = it }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-      OutlinedButton({ confirming = true }, Modifier.heightIn(min = 56.dp)) {
-        Text(stringResource(R.string.discard))
-      }
-      Button({ onSave(nameToSave(name, usual), feel) }, Modifier.weight(1f).heightIn(min = 56.dp)) {
-        Text(stringResource(if (run) R.string.save_run else R.string.save_walk))
-      }
+    Row(
+      Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+      Arrangement.spacedBy(12.dp),
+    ) {
+      BigButton(
+        stringResource(R.string.discard),
+        { confirming = true },
+        Modifier.width(120.dp),
+        Palette.raised,
+      )
+      BigButton(
+        stringResource(if (run) R.string.save_run else R.string.save_walk),
+        save,
+        Modifier.weight(1f),
+        recording.activity.color,
+      )
     }
   }
   if (confirming) {
@@ -112,6 +138,56 @@ private fun SaveScreen(
       onDismiss = { confirming = false },
       onConfirm = onDiscard,
     )
+  }
+}
+
+/** The card with the result, and Kilo who cheers for it. */
+@Composable
+private fun Result(recording: RecordingEntity) {
+  val color = recording.activity.color
+  Box(
+    Modifier.fillMaxWidth()
+      .height(176.dp)
+      .clip(RoundedCornerShape(28.dp))
+      .background(color)
+      .drawBehind { bend(lerp(color, Palette.onBright, .16f)) }
+  ) {
+    Column(
+      Modifier.align(Alignment.CenterStart).padding(start = 20.dp),
+      Arrangement.spacedBy(4.dp),
+    ) {
+      Row {
+        Text(
+          formatDistanceKm(recording.distanceM),
+          Modifier.alignByBaseline(),
+          color = Palette.onBright,
+          style = Numbers.large,
+        )
+        Text(
+          stringResource(R.string.km),
+          Modifier.alignByBaseline().padding(start = 4.dp),
+          color = Palette.onBright,
+          style = MaterialTheme.typography.titleLarge,
+        )
+      }
+      Text(
+        summaryOf(recording),
+        color = Palette.onBright,
+        style = MaterialTheme.typography.titleMedium,
+      )
+    }
+    Kilo(
+      KiloPose.CHEERING,
+      Modifier.align(Alignment.BottomEnd).offset(x = 16.dp, y = 12.dp).size(188.dp),
+    )
+  }
+}
+
+/** The end of a track around the lower right corner. */
+private fun DrawScope.bend(color: Color) {
+  val middle = Offset(size.width - 40.dp.toPx(), size.height + 24.dp.toPx())
+  listOf(168, 124, 80).forEach {
+    drawCircle(color, it.dp.toPx(), middle, style = Stroke(20.dp.toPx()))
   }
 }
 
@@ -127,9 +203,15 @@ private fun summaryOf(recording: RecordingEntity): String {
   }
 }
 
-@Preview(name = "simpan", widthDp = 412, heightDp = 915, showBackground = true)
+@Preview(name = "simpan", widthDp = 412, heightDp = 915)
 @Composable
-private fun SavePreview() = LopaTheme { Surface { SaveScreen(previewRun) } }
+private fun SavePreview() = LopaTheme { SaveScreen(previewRun) }
+
+@Preview(name = "simpan jalan", widthDp = 360, heightDp = 640)
+@Composable
+private fun SaveWalkPreview() = LopaTheme {
+  SaveScreen(previewRun.copy(activity = ActivityType.WALK, distanceM = 12_100.0, feel = null))
+}
 
 internal val previewRun =
   RecordingEntity(

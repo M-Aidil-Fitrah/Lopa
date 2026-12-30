@@ -57,10 +57,14 @@ import com.lopa.app.format.weekdays
 import com.lopa.app.history.HistoryDay
 import com.lopa.app.history.Week
 import com.lopa.app.history.weekOf
+import com.lopa.app.route.Padding
+import com.lopa.app.route.RoutePoint
 import com.lopa.app.ui.Arriving
 import com.lopa.app.ui.MainScreen
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
+import com.lopa.app.ui.map.MapCredit
+import com.lopa.app.ui.map.RoutePicture
 import com.lopa.app.ui.motionAllowed
 import com.lopa.app.ui.parts.ActivitySwitch
 import com.lopa.app.ui.parts.Figure
@@ -70,6 +74,8 @@ import com.lopa.app.ui.parts.RoundButton
 import com.lopa.app.ui.parts.icon
 import com.lopa.app.ui.parts.label
 import com.lopa.app.ui.recording.nameOf
+import com.lopa.app.ui.recording.previewRoute
+import com.lopa.app.ui.recording.rememberRoute
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
@@ -91,7 +97,14 @@ fun HomeRoute(
     today = LocalDate.now()
     onPauseOrDispose {}
   }
-  HomeScreen(recordings, today, activity, onPick, onOpen, onOpenSettings)
+  HomeScreen(
+    recordings,
+    today,
+    activity,
+    onPick = onPick,
+    onOpen = onOpen,
+    onOpenSettings = onOpenSettings,
+  )
 }
 
 @Composable
@@ -99,6 +112,7 @@ private fun HomeScreen(
   recordings: List<RecordingEntity>?,
   today: LocalDate,
   activity: ActivityType,
+  routeOf: @Composable (String) -> List<RoutePoint>? = { rememberRoute(it) },
   onPick: (ActivityType) -> Unit = {},
   onOpen: (String) -> Unit = {},
   onOpenSettings: () -> Unit = {},
@@ -126,7 +140,7 @@ private fun HomeScreen(
     Legend(week, activity)
     Days(week.days, today)
     val latest = recordings?.firstOrNull()
-    if (latest != null) Latest(latest, today, zone) { onOpen(latest.id) }
+    if (latest != null) Latest(latest, today, zone, routeOf(latest.id)) { onOpen(latest.id) }
     else if (recordings != null) NothingYet()
   }
 }
@@ -243,7 +257,13 @@ private fun Bar(day: HistoryDay, delayMs: Int) {
 private val TRACK = 88.dp
 
 @Composable
-private fun Latest(recording: RecordingEntity, today: LocalDate, zone: ZoneId, onOpen: () -> Unit) {
+private fun Latest(
+  recording: RecordingEntity,
+  today: LocalDate,
+  zone: ZoneId,
+  route: List<RoutePoint>?,
+  onOpen: () -> Unit,
+) {
   Column(
     Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp),
     Arrangement.spacedBy(12.dp),
@@ -268,9 +288,19 @@ private fun Latest(recording: RecordingEntity, today: LocalDate, zone: ZoneId, o
         .clip(RoundedCornerShape(28.dp))
         .background(Palette.surface)
         .clickable(onClick = onOpen)
-        .padding(16.dp)
     ) {
-      Row(Modifier.fillMaxWidth()) {
+      if (!route.isNullOrEmpty()) {
+        Box {
+          RoutePicture(
+            route,
+            recording.activity,
+            Modifier.fillMaxWidth().height(200.dp),
+            Padding(top = 32f, side = 40f, bottom = 32f),
+          )
+          MapCredit(Modifier.align(Alignment.BottomEnd).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+      }
+      Row(Modifier.fillMaxWidth().padding(16.dp)) {
         val pace = formatPace(paceSecPerKm(recording.distanceM, recording.movingMs))
         val one = Modifier.weight(1f)
         Figure(
@@ -329,7 +359,7 @@ private fun NothingYet() {
 @Composable
 private fun HomePreview() = LopaTheme {
   MainScreen(ActivityType.RUN, onRecord = {}) {
-    HomeScreen(previewRecordings, previewToday, ActivityType.RUN)
+    HomeScreen(previewRecordings, previewToday, ActivityType.RUN, { previewRoute })
   }
 }
 
@@ -337,7 +367,7 @@ private fun HomePreview() = LopaTheme {
 @Composable
 private fun WalkHomePreview() = LopaTheme {
   MainScreen(ActivityType.WALK, onRecord = {}) {
-    HomeScreen(previewRecordings, previewToday, ActivityType.WALK)
+    HomeScreen(previewRecordings, previewToday, ActivityType.WALK, { previewRoute })
   }
 }
 

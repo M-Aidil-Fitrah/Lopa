@@ -1,23 +1,14 @@
 package com.lopa.app.ui.recording
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
@@ -27,6 +18,10 @@ import com.lopa.app.data.Feel
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.DayPart
 import com.lopa.app.format.dayPart
+import com.lopa.app.route.RoutePoint
+import com.lopa.app.ui.parts.Labelled
+import com.lopa.app.ui.parts.Pill
+import com.lopa.app.ui.parts.TextBox
 import java.time.ZoneId
 import kotlinx.coroutines.flow.map
 
@@ -74,31 +69,30 @@ fun labelOf(feel: Feel): Int =
 
 @Composable
 fun NameField(name: String, usual: String, onChange: (String) -> Unit) {
-  OutlinedTextField(
-    value = name,
-    onValueChange = { onChange(it.take(LONGEST_NAME)) },
-    modifier = Modifier.fillMaxWidth(),
-    label = { Text(stringResource(R.string.name)) },
-    placeholder = { Text(usual) },
-    singleLine = true,
-    keyboardOptions =
-      KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-  )
+  val label = stringResource(R.string.name)
+  Labelled(label) { TextBox(name, { onChange(it.take(LONGEST_NAME)) }, usual, label) }
 }
 
 /** Tapping the chosen feeling again clears it. */
 @Composable
-fun FeelChips(feel: Feel?, onChange: (Feel?) -> Unit) {
-  Column {
-    Text(stringResource(R.string.feel), style = MaterialTheme.typography.labelLarge)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+fun FeelPills(feel: Feel?, onChange: (Feel?) -> Unit) {
+  Labelled(stringResource(R.string.feel)) {
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
       Feel.entries.forEach { option ->
-        FilterChip(
-          selected = option == feel,
-          onClick = { onChange(option.takeIf { it != feel }) },
-          label = { Text(stringResource(labelOf(option))) },
-        )
+        Pill(stringResource(labelOf(option)), option == feel) {
+          onChange(option.takeIf { it != feel })
+        }
       }
     }
   }
+}
+
+/** The way of a recording. Null while it is read. */
+@Composable
+fun rememberRoute(id: String): List<RoutePoint>? {
+  val store = (LocalContext.current.applicationContext as LopaApp).store
+  return produceState<List<RoutePoint>?>(null, id) { value = store.route(id) }.value
 }
