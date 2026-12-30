@@ -36,31 +36,38 @@ fun historyOf(
   today: LocalDate,
   zone: ZoneId,
 ): History {
-  fun RecordingEntity.date() = Instant.ofEpochMilli(startedAtMs).atZone(zone).toLocalDate()
-
   val shown = recordings.filter { only == null || it.activity == only }
   val month = YearMonth.from(today)
-  val byDay = shown.groupBy { it.date() }.filterKeys { YearMonth.from(it) == month }
-  val longestM = byDay.values.maxOfOrNull { it.distanceM() } ?: 0.0
-  val fullSizeM = longestM.coerceAtLeast(SMALLEST_FULL_SIZE_M)
+  val byDay = shown.groupBy { it.date(zone) }.filterKeys { YearMonth.from(it) == month }
   return History(
     monthDistanceM = byDay.values.sumOf { it.distanceM() },
     monthCount = byDay.values.sumOf { it.size },
-    days =
-      (1..month.lengthOfMonth()).map { number ->
-        val date = month.atDay(number)
-        val ofDay = byDay[date] ?: return@map HistoryDay(date)
-        val distanceM = ofDay.distanceM()
-        val longer = ofDay.groupBy { it.activity }.maxBy { it.value.distanceM() }.key
-        HistoryDay(date, distanceM, longer, share = (distanceM / fullSizeM).toFloat())
-      },
+    days = daysOf((1..month.lengthOfMonth()).map(month::atDay), byDay),
     weeks =
       shown
-        .groupBy { it.date().monday() }
+        .groupBy { it.date(zone).monday() }
         .map { (monday, ofWeek) -> HistoryWeek(monday, ofWeek.distanceM(), ofWeek) }
         .sortedByDescending { it.monday },
   )
 }
+
+/** One entry for each of [dates]. The longest of them has the full size. */
+internal fun daysOf(
+  dates: List<LocalDate>,
+  byDay: Map<LocalDate, List<RecordingEntity>>,
+): List<HistoryDay> {
+  val longestM = dates.maxOfOrNull { byDay[it].orEmpty().distanceM() } ?: 0.0
+  val fullSizeM = longestM.coerceAtLeast(SMALLEST_FULL_SIZE_M)
+  return dates.map { date ->
+    val ofDay = byDay[date] ?: return@map HistoryDay(date)
+    val distanceM = ofDay.distanceM()
+    val longer = ofDay.groupBy { it.activity }.maxBy { it.value.distanceM() }.key
+    HistoryDay(date, distanceM, longer, share = (distanceM / fullSizeM).toFloat())
+  }
+}
+
+internal fun RecordingEntity.date(zone: ZoneId): LocalDate =
+  Instant.ofEpochMilli(startedAtMs).atZone(zone).toLocalDate()
 
 private fun List<RecordingEntity>.distanceM() = sumOf { it.distanceM }
 

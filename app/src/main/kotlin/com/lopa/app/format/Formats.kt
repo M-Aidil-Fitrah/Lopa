@@ -10,6 +10,12 @@ fun formatDistanceKm(meters: Double): String {
   return "${hundredths / 100},${twoDigits(hundredths % 100)}"
 }
 
+/** "5,4" */
+fun formatShortKm(meters: Double): String {
+  val tenths = (meters / 100).toLong()
+  return "${tenths / 10},${tenths % 10}"
+}
+
 fun formatDuration(ms: Long): String {
   val totalSeconds = ms / 1000
   val hours = totalSeconds / 3600

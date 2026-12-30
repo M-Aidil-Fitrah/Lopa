@@ -59,4 +59,11 @@ class FormatsTest {
     assertEquals(null, nameToSave("   ", usual = "Lari pagi"))
     assertEquals(null, nameToSave(null, usual = "Lari pagi"))
   }
+
+  @Test
+  fun shortDistancesHaveOneDecimal() {
+    assertEquals("5,4", formatShortKm(5_490.0))
+    assertEquals("0,0", formatShortKm(40.0))
+    assertEquals("12,0", formatShortKm(12_000.0))
+  }
 }
