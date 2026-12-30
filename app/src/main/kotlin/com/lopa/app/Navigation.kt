@@ -17,6 +17,7 @@ import com.lopa.app.ui.recording.DetailRoute
 import com.lopa.app.ui.recording.EditRoute
 import com.lopa.app.ui.recording.SaveRoute
 import com.lopa.app.ui.settings.SettingsRoute
+import com.lopa.app.ui.settings.SyncRoute
 
 @Composable
 fun MainNavigation() {
@@ -63,7 +64,13 @@ fun MainNavigation() {
           )
         }
         entry<EditRecording> { key -> EditRoute(key.id, onBack = { screens.close(key) }) }
-        entry<Preferences> { key -> SettingsRoute(onBack = { screens.close(key) }) }
+        entry<Preferences> { key ->
+          SettingsRoute(
+            onSync = { screens.open(key, SyncPreferences) },
+            onBack = { screens.close(key) },
+          )
+        }
+        entry<SyncPreferences> { key -> SyncRoute(onBack = { screens.close(key) }) }
       },
   )
 }

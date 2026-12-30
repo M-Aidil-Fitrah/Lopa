@@ -4,10 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.speech.tts.TextToSpeech
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +14,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -46,9 +41,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -59,9 +51,7 @@ import com.lopa.app.data.Split
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.parts.BigButton
-import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.ScreenTitle
-import com.lopa.app.ui.parts.Toggle
 import com.lopa.app.ui.parts.pressable
 import com.lopa.app.ui.record.isXiaomi
 import com.lopa.app.ui.record.openXiaomiAutostart
@@ -73,9 +63,10 @@ import com.lopa.app.voice.VoiceState
 import com.lopa.app.voice.splitSentence
 
 @Composable
-fun SettingsRoute(onBack: () -> Unit) {
+fun SettingsRoute(onSync: () -> Unit, onBack: () -> Unit) {
   val context = LocalContext.current
-  val settings = (context.applicationContext as LopaApp).settings
+  val app = context.applicationContext as LopaApp
+  val settings = app.settings
   var speaker by remember { mutableStateOf<Speaker?>(null) }
   // Starts again on every visit, so a voice that was just installed is found.
   LifecycleResumeEffect(Unit) {
@@ -88,14 +79,17 @@ fun SettingsRoute(onBack: () -> Unit) {
   val autoPause by settings.autoPause.on.collectAsStateWithLifecycle()
   val voice by settings.voice.on.collectAsStateWithLifecycle()
   val voiceState = speaker?.state?.collectAsStateWithLifecycle()?.value ?: VoiceState.LOADING
-
   val keepScreenOn by settings.keepScreenOn.on.collectAsStateWithLifecycle()
+  val sync by app.sync.status.collectAsStateWithLifecycle()
+  val waiting by app.sync.waiting.collectAsStateWithLifecycle(0)
   SettingsScreen(
     autoPause = autoPause,
     voice = voice,
     keepScreenOn = keepScreenOn,
     voiceState = voiceState,
     xiaomi = isXiaomi(),
+    syncDetail =
+      if (sync.address == null) stringResource(R.string.sync_detail) else syncTitle(waiting),
     onAutoPause = settings.autoPause::set,
     onVoice = settings.voice::set,
     onKeepScreenOn = settings.keepScreenOn::set,
@@ -103,6 +97,7 @@ fun SettingsRoute(onBack: () -> Unit) {
     onInstallVoice = context::installVoice,
     onAutostart = context::openXiaomiAutostart,
     onBattery = context::openXiaomiBattery,
+    onSync = onSync,
     onBack = onBack,
   )
 }
@@ -114,6 +109,7 @@ private fun SettingsScreen(
   keepScreenOn: Boolean,
   voiceState: VoiceState,
   xiaomi: Boolean,
+  syncDetail: String,
   onAutoPause: (Boolean) -> Unit = {},
   onVoice: (Boolean) -> Unit = {},
   onKeepScreenOn: (Boolean) -> Unit = {},
@@ -121,6 +117,7 @@ private fun SettingsScreen(
   onInstallVoice: () -> Unit = {},
   onAutostart: () -> Unit = {},
   onBattery: () -> Unit = {},
+  onSync: () -> Unit = {},
   onBack: () -> Unit = {},
 ) {
   Column(Modifier.fillMaxSize().background(Palette.ground)) {
@@ -138,34 +135,43 @@ private fun SettingsScreen(
     ) {
       if (voiceState == VoiceState.MISSING) MissingVoice(onInstallVoice) else KiloVoice(onTryVoice)
       Group(stringResource(R.string.while_recording)) {
-        Choice(R.drawable.ic_sound, R.string.voice, R.string.voice_detail, voice, onVoice)
+        Choice(
+          R.drawable.ic_sound,
+          stringResource(R.string.voice),
+          stringResource(R.string.voice_detail),
+          voice,
+          onVoice,
+        )
         Choice(
           R.drawable.ic_pause,
-          R.string.auto_pause,
-          R.string.auto_pause_detail,
+          stringResource(R.string.auto_pause),
+          stringResource(R.string.auto_pause_detail),
           autoPause,
           onAutoPause,
         )
         Choice(
           R.drawable.ic_screen,
-          R.string.keep_screen_on,
-          R.string.keep_screen_on_detail,
+          stringResource(R.string.keep_screen_on),
+          stringResource(R.string.keep_screen_on_detail),
           keepScreenOn,
           onKeepScreenOn,
         )
+      }
+      Group(stringResource(R.string.copy_of_recordings)) {
+        Open(R.drawable.ic_cloud, stringResource(R.string.sync), syncDetail, onSync)
       }
       if (xiaomi) {
         Group(stringResource(R.string.keep_recording_alive)) {
           Open(
             R.drawable.ic_recording,
-            R.string.xiaomi_autostart,
-            R.string.xiaomi_autostart_detail,
+            stringResource(R.string.xiaomi_autostart),
+            stringResource(R.string.xiaomi_autostart_detail),
             onAutostart,
           )
           Open(
             R.drawable.ic_battery,
-            R.string.xiaomi_battery,
-            R.string.xiaomi_battery_detail,
+            stringResource(R.string.xiaomi_battery),
+            stringResource(R.string.xiaomi_battery_detail),
             onBattery,
           )
         }
@@ -264,78 +270,6 @@ private fun MissingVoice(onInstall: () -> Unit) {
   }
 }
 
-@Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
-  Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(
-      title,
-      Modifier.semantics { heading() },
-      color = Palette.text,
-      style = MaterialTheme.typography.titleLarge,
-    )
-    Column(
-      Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.surface)
-    ) {
-      content()
-    }
-  }
-}
-
-@Composable
-private fun Choice(
-  @DrawableRes icon: Int,
-  @StringRes title: Int,
-  @StringRes detail: Int,
-  on: Boolean,
-  onChange: (Boolean) -> Unit,
-) {
-  Line(icon, title, detail, Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) {
-    Toggle(on)
-  }
-}
-
-@Composable
-private fun Open(
-  @DrawableRes icon: Int,
-  @StringRes title: Int,
-  @StringRes detail: Int,
-  onOpen: () -> Unit,
-) {
-  Line(icon, title, detail, Modifier.clickable(role = Role.Button, onClick = onOpen)) {
-    LopaIcon(R.drawable.ic_chevron, 20.dp, Palette.textSecond)
-  }
-}
-
-@Composable
-private fun Line(
-  @DrawableRes icon: Int,
-  @StringRes title: Int,
-  @StringRes detail: Int,
-  modifier: Modifier,
-  end: @Composable () -> Unit,
-) {
-  Row(
-    modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 20.dp, vertical = 12.dp),
-    Arrangement.spacedBy(16.dp),
-    Alignment.CenterVertically,
-  ) {
-    LopaIcon(icon, 22.dp, Palette.amber)
-    Column(Modifier.weight(1f)) {
-      Text(
-        stringResource(title),
-        color = Palette.text,
-        style = MaterialTheme.typography.titleMedium,
-      )
-      Text(
-        stringResource(detail),
-        color = Palette.textSecond,
-        style = MaterialTheme.typography.bodyMedium,
-      )
-    }
-    end()
-  }
-}
-
 /** Opens the voice download, or the speech settings on phones without that page. */
 private fun Context.installVoice() {
   try {
@@ -354,11 +288,11 @@ private val EXAMPLE = Split(km = 4, movingMs = 318_000)
 @Preview(name = "pengaturan", widthDp = 412, heightDp = 915)
 @Composable
 private fun SettingsPreview() = LopaTheme {
-  SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true)
+  SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true, "Simpan salinan di servermu sendiri")
 }
 
 @Preview(name = "tanpasuara", widthDp = 412, heightDp = 640)
 @Composable
 private fun MissingVoicePreview() = LopaTheme {
-  SettingsScreen(false, voice = true, keepScreenOn = true, VoiceState.MISSING, xiaomi = false)
+  SettingsScreen(false, voice = true, keepScreenOn = true, VoiceState.MISSING, xiaomi = false, "3 rekaman menunggu dikirim")
 }

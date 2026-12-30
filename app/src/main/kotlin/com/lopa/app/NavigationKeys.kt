@@ -15,3 +15,5 @@ import kotlinx.serialization.Serializable
 @Serializable data class EditRecording(val id: String) : NavKey
 
 @Serializable data object Preferences : NavKey
+
+@Serializable data object SyncPreferences : NavKey

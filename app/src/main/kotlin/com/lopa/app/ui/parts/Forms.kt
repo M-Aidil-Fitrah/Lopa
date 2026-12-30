@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lopa.app.ui.theme.Palette
 
@@ -71,6 +73,7 @@ fun TextBox(
   modifier: Modifier = Modifier,
   keyboard: KeyboardOptions =
     KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+  secret: Boolean = false,
 ) {
   val focus = LocalFocusManager.current
   BasicTextField(
@@ -81,6 +84,8 @@ fun TextBox(
     keyboardOptions = keyboard,
     keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
     singleLine = true,
+    visualTransformation =
+      if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     cursorBrush = SolidColor(Palette.amber),
     decorationBox = { field ->
       Box(
