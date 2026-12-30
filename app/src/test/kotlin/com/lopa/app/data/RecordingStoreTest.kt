@@ -1,0 +1,115 @@
+package com.lopa.app.data
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class RecordingStoreTest {
+
+  private val db = inMemoryDatabase()
+  private var now = 0L
+  private val store = RecordingStore(db.recordings(), now = { now })
+
+  @After fun close() = db.close()
+
+  @Test
+  fun unfinishedKeepsLastCheckpoint() = runBlocking {
+    val id = store.begin(ActivityType.RUN, startedAtMs = 1_000)
+    store.save(id, listOf(point(id)), Checkpoint(4630.0, 1_500_000, 1, 900))
+
+    val run = store.unfinished()!!
+    assertEquals(id, run.id)
+    assertEquals(ActivityType.RUN, run.activity)
+    assertEquals(4630.0, run.distanceM, 0.0)
+    assertEquals(1_500_000, run.movingMs)
+    assertEquals(1, run.pointCount)
+    assertEquals(900, run.longestGapMs)
+    assertEquals(1, db.recordings().pointCount(id))
+  }
+
+  @Test
+  fun finishedIsNotUnfinished() = runBlocking {
+    val id = store.begin(ActivityType.WALK, 1_000)
+    store.finish(id, endedAtMs = 2_000, Checkpoint(10.0, 5_000, 0, 0))
+
+    assertNull(store.unfinished())
+    val run = store.finished().first().single()
+    assertEquals(id, run.id)
+    assertEquals(2_000L, run.endedAtMs)
+    assertEquals(10.0, run.distanceM, 0.0)
+  }
+
+  @Test
+  fun finishedAreNewestFirst() = runBlocking {
+    val older = finishedRun(startedAtMs = 1_000)
+    val newer = finishedRun(startedAtMs = 9_000)
+    assertEquals(listOf(newer, older), store.finished().first().map { it.id })
+  }
+
+  @Test
+  fun discardRemovesRecordingAndPoints() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    store.save(id, listOf(point(id)), Checkpoint(1.0, 1, 1, 0))
+    store.discard(id)
+
+    assertNull(store.unfinished())
+    assertEquals(0, db.recordings().pointCount(id))
+  }
+
+  @Test
+  fun discardLeavesFinishedRunsAlone() = runBlocking {
+    val id = finishedRun(startedAtMs = 1_000)
+    store.discard(id)
+    assertEquals(listOf(id), store.finished().first().map { it.id })
+  }
+
+  @Test
+  fun finishedRunWaitsForSync() = runBlocking {
+    now = 9_000
+    finishedRun(startedAtMs = 1_000)
+
+    val run = store.finished().first().single()
+    assertEquals(36, run.id.length)
+    assertEquals(9_000, run.updatedAtMs)
+    assertNull(run.syncedAtMs)
+  }
+
+  @Test
+  fun lastSegmentIsTheHighestSaved() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    assertNull(store.lastSegment(id))
+    store.save(id, listOf(point(id, segment = 0), point(id, segment = 2)), Checkpoint(1.0, 1, 2, 0))
+    assertEquals(2, store.lastSegment(id))
+  }
+
+  @Test
+  fun everySavedPointIsKept() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    repeat(3) { batch -> store.save(id, List(5) { point(id) }, Checkpoint(1.0, 1, (batch + 1) * 5, 0)) }
+    assertEquals(15, db.recordings().pointCount(id))
+    assertNotNull(store.unfinished())
+  }
+
+  private suspend fun finishedRun(startedAtMs: Long): String {
+    val id = store.begin(ActivityType.RUN, startedAtMs)
+    store.finish(id, startedAtMs + 500, Checkpoint(10.0, 500, 0, 0))
+    return id
+  }
+
+  private fun point(recordingId: String, segment: Int = 0) =
+    PointEntity(
+      recordingId = recordingId,
+      segment = segment,
+      movingMs = 1_000,
+      wallMs = 1_000,
+      lat = -6.2,
+      lon = 106.8,
+      altM = null,
+      accuracyM = 4f,
+      speedMps = null,
+    )
+}
