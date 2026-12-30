@@ -12,6 +12,9 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.lopa.app.LopaApp
 import com.lopa.app.data.ActivityType
+import com.lopa.app.voice.Speaker
+import com.lopa.app.voice.finishedKilometres
+import com.lopa.app.voice.splitSentence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,8 +38,11 @@ class RecordingService : Service() {
       elapsedMs = SystemClock::elapsedRealtime,
       wallMs = System::currentTimeMillis,
       scope = scope,
+      steps = app.steps.steps(),
+      autoPause = { app.settings.autoPause.on.value },
     )
   }
+  private val speaker = lazy { Speaker(this) }
   private val wakeLock by lazy {
     getSystemService(PowerManager::class.java)
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lopa:recording")
@@ -49,9 +55,9 @@ class RecordingService : Service() {
     super.onCreate()
     scope.launch {
       session.state
-        .map { it.status == RunStatus.RECORDING }
+        .map { it.status == RunStatus.RECORDING || it.status == RunStatus.AUTO_PAUSED }
         .distinctUntilChanged()
-        .collect { recording -> keepCpuAwake(recording) }
+        .collect { sensing -> keepCpuAwake(sensing) }
     }
     scope.launch {
       session.state
@@ -60,6 +66,12 @@ class RecordingService : Service() {
           shown.status == next.status && next.movingMs - shown.movingMs < NOTIFY_EVERY_MS
         }
         .collect { notification.show(it) }
+    }
+    scope.launch {
+      val voice = (application as LopaApp).settings.voice
+      session.state.finishedKilometres().collect { split ->
+        if (voice.on.value) speaker.value.say(splitSentence(split))
+      }
     }
   }
 
@@ -77,6 +89,7 @@ class RecordingService : Service() {
   override fun onDestroy() {
     scope.cancel()
     keepCpuAwake(false)
+    if (speaker.isInitialized()) speaker.value.close()
     session.reset()
     super.onDestroy()
   }

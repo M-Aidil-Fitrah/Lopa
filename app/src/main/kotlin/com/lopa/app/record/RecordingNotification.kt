@@ -28,9 +28,10 @@ class RecordingNotification(private val context: Context) {
   fun show(state: RunState) = manager.notify(ID, build(state))
 
   fun build(state: RunState): Notification {
-    val paused = state.status == RunStatus.PAUSED
+    val paused = state.status == RunStatus.PAUSED || state.status == RunStatus.AUTO_PAUSED
     val title =
       when {
+        state.status == RunStatus.AUTO_PAUSED -> R.string.recording_auto_paused
         paused -> R.string.recording_paused
         state.activity == ActivityType.WALK -> R.string.recording_walk
         else -> R.string.recording_run

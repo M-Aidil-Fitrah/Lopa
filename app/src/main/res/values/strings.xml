@@ -9,21 +9,27 @@
     <string name="resume">Lanjut</string>
     <string name="finish">Selesai</string>
     <string name="paused">Dijeda</string>
+    <string name="auto_paused">Dijeda otomatis</string>
 
     <string name="distance">Jarak</string>
     <string name="time">Waktu</string>
     <string name="average">Rata-rata</string>
+    <string name="steps">Langkah</string>
+    <string name="pace_of_km">Pace km ke-%1$d</string>
+    <string name="km_number">Km %1$d</string>
     <string name="kilometres">%1$s km</string>
     <string name="pace_per_km">%1$s /km</string>
 
     <string name="gps_good">GPS akurat %1$d m</string>
     <string name="gps_weak">Sinyal GPS lemah</string>
     <string name="gps_searching">Mencari GPS</string>
+    <string name="distance_from_steps">Jarak dihitung dari langkah sampai sinyal kembali.</string>
 
     <string name="recording_channel">Rekaman lari dan jalan</string>
     <string name="recording_run">Lopa, sedang lari</string>
     <string name="recording_walk">Lopa, sedang jalan</string>
     <string name="recording_paused">Lopa, dijeda</string>
+    <string name="recording_auto_paused">Lopa, dijeda otomatis</string>
     <string name="recording_numbers">%1$s km, %2$s, %3$s /km</string>
 
     <string name="need_location">GPS menghitung jarak dan pace, lalu menggambar rutemu di peta</string>
@@ -52,5 +58,16 @@
     <string name="recordings">Rekaman</string>
     <string name="back">Kembali</string>
     <string name="no_recordings">Belum ada rekaman. Rekaman yang selesai muncul di sini.</string>
-    <string name="recording_check">%1$d titik GPS, celah terpanjang %2$d detik</string>
+    <string name="recording_check">%1$d titik GPS, celah terpanjang %2$d detik, %3$d langkah</string>
+    <string name="need_steps">Langkah dipakai menghitung jarak saat GPS lemah</string>
+    <string name="allow_steps">Izinkan langkah</string>
+
+    <string name="settings">Pengaturan</string>
+    <string name="auto_pause">Jeda otomatis</string>
+    <string name="auto_pause_detail">Waktu berhenti lebih dari 5 detik tidak dihitung</string>
+    <string name="voice">Suara tiap km</string>
+    <string name="voice_detail">Menyebutkan pace setiap selesai 1 km</string>
+    <string name="try_voice">Coba suara</string>
+    <string name="voice_missing">Suara bahasa Indonesia belum terpasang di HP ini</string>
+    <string name="install_voice">Pasang suara</string>
 </resources>

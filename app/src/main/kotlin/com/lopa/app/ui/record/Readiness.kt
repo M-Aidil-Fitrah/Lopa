@@ -2,6 +2,7 @@ package com.lopa.app.ui.record
 
 import android.Manifest.permission.ACCESS_COARSE_LOCATION
 import android.Manifest.permission.ACCESS_FINE_LOCATION
+import android.Manifest.permission.ACTIVITY_RECOGNITION
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.app.NotificationManager
@@ -33,6 +34,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.lopa.app.permission.Missing
 import com.lopa.app.permission.missingFor
 import com.lopa.app.record.LocationSource
+import com.lopa.app.record.StepSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 
@@ -40,14 +42,14 @@ data class Readiness(val missing: List<Missing> = emptyList(), val onlyApproxima
 
 /** Checks again every two seconds, because GPS can be switched off without leaving the app. */
 @Composable
-fun rememberReadiness(location: LocationSource): Readiness {
+fun rememberReadiness(location: LocationSource, steps: StepSource): Readiness {
   val context = LocalContext.current
   val owner = LocalLifecycleOwner.current
-  var readiness by remember { mutableStateOf(readinessOf(context, location)) }
+  var readiness by remember { mutableStateOf(readinessOf(context, location, steps)) }
   LaunchedEffect(owner) {
     owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       while (true) {
-        readiness = readinessOf(context, location)
+        readiness = readinessOf(context, location, steps)
         delay(2_000)
       }
     }
@@ -96,6 +98,7 @@ fun rememberFixer(): (Missing) -> Unit {
   return { missing ->
     when (missing) {
       Missing.FINE_LOCATION -> ask(ACCESS_FINE_LOCATION, ACCESS_COARSE_LOCATION)
+      Missing.STEPS -> ask(ACTIVITY_RECOGNITION)
       Missing.GPS_OFF -> context.open(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
       Missing.NOTIFICATIONS ->
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask(POST_NOTIFICATIONS)
@@ -121,13 +124,18 @@ fun Context.openXiaomiBattery() =
 
 private fun xiaomiPage(pkg: String, page: String) = Intent().setComponent(ComponentName(pkg, page))
 
-private fun readinessOf(context: Context, location: LocationSource): Readiness {
+private fun readinessOf(
+  context: Context,
+  location: LocationSource,
+  steps: StepSource,
+): Readiness {
   val fine = context.isAllowed(ACCESS_FINE_LOCATION)
   return Readiness(
     missing =
       missingFor(
         fineLocation = fine,
         gpsOn = location.isGpsOn(),
+        steps = !steps.isAvailable || context.isAllowed(ACTIVITY_RECOGNITION),
         notifications =
           context.getSystemService(NotificationManager::class.java).areNotificationsEnabled(),
         batteryExempt =

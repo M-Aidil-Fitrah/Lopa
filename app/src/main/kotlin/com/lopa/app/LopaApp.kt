@@ -6,6 +6,8 @@ import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.record.LocationSource
 import com.lopa.app.record.RecordingSession
+import com.lopa.app.record.StepSource
+import com.lopa.app.settings.Settings
 
 class LopaApp : Application() {
   val store by lazy {
@@ -15,4 +17,6 @@ class LopaApp : Application() {
   }
   val session = RecordingSession()
   val location by lazy { LocationSource(this) }
+  val steps by lazy { StepSource(this) }
+  val settings by lazy { Settings(this) }
 }

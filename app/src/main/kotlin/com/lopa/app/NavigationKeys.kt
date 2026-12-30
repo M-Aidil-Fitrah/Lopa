@@ -6,3 +6,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object Record : NavKey
 
 @Serializable data object Recordings : NavKey
+
+@Serializable data object Preferences : NavKey

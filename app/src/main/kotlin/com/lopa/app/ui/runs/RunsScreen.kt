@@ -81,7 +81,12 @@ private fun Recording(recording: RecordingEntity) {
       style = MaterialTheme.typography.titleLarge,
     )
     Text(
-      stringResource(R.string.recording_check, recording.pointCount, recording.longestGapMs / 1000),
+      stringResource(
+        R.string.recording_check,
+        recording.pointCount,
+        recording.longestGapMs / 1000,
+        recording.steps,
+      ),
       style = MaterialTheme.typography.bodySmall,
     )
   }

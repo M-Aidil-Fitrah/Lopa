@@ -5,12 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -38,12 +39,15 @@ import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.RecordingEntity
+import com.lopa.app.data.Split
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
 import com.lopa.app.format.kilometreInProgress
+import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.permission.Missing
 import com.lopa.app.permission.canStart
+import com.lopa.app.record.CurrentKilometre
 import com.lopa.app.record.GpsSignal
 import com.lopa.app.record.MAX_ACCURACY_M
 import com.lopa.app.record.RecordingService
@@ -52,7 +56,7 @@ import com.lopa.app.record.RunStatus
 import com.lopa.app.ui.theme.LopaTheme
 
 @Composable
-fun RecordRoute(onOpenRecordings: () -> Unit) {
+fun RecordRoute(onOpenRecordings: () -> Unit, onOpenSettings: () -> Unit) {
   val context = LocalContext.current
   val app = context.applicationContext as LopaApp
   val viewModel = viewModel {
@@ -61,7 +65,7 @@ fun RecordRoute(onOpenRecordings: () -> Unit) {
     }
   }
   val ui by viewModel.ui.collectAsStateWithLifecycle()
-  val readiness = rememberReadiness(app.location)
+  val readiness = rememberReadiness(app.location, app.steps)
   val fix = rememberFixer()
 
   if (ui.run.status != RunStatus.IDLE) {
@@ -86,6 +90,7 @@ fun RecordRoute(onOpenRecordings: () -> Unit) {
       onXiaomiAutostart = context::openXiaomiAutostart,
       onXiaomiBattery = context::openXiaomiBattery,
       onOpenRecordings = onOpenRecordings,
+      onOpenSettings = onOpenSettings,
     )
   }
 }
@@ -104,12 +109,16 @@ private fun IdleScreen(
   onXiaomiAutostart: () -> Unit = {},
   onXiaomiBattery: () -> Unit = {},
   onOpenRecordings: () -> Unit = {},
+  onOpenSettings: () -> Unit = {},
 ) {
   val ready = canStart(readiness.missing)
   Page(Modifier.verticalScroll(rememberScrollState())) {
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
       Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-      TextButton(onOpenRecordings) { Text(stringResource(R.string.recordings)) }
+      Row {
+        TextButton(onOpenRecordings) { Text(stringResource(R.string.recordings)) }
+        TextButton(onOpenSettings) { Text(stringResource(R.string.settings)) }
+      }
     }
     if (ready) Text(gpsText(gpsAccuracyM))
     if (unfinished == null) Start(ready, onStart)
@@ -194,14 +203,17 @@ private fun RunningScreen(
   onResume: () -> Unit = {},
   onFinish: () -> Unit = {},
 ) {
-  val paused = run.status == RunStatus.PAUSED
+  val title =
+    when {
+      run.status == RunStatus.AUTO_PAUSED -> R.string.auto_paused
+      run.status == RunStatus.PAUSED -> R.string.paused
+      run.activity == ActivityType.RUN -> R.string.run
+      else -> R.string.walk
+    }
   Page {
-    val activity = if (run.activity == ActivityType.RUN) R.string.run else R.string.walk
-    Text(
-      stringResource(if (paused) R.string.paused else activity),
-      style = MaterialTheme.typography.headlineMedium,
-    )
+    Text(stringResource(title), style = MaterialTheme.typography.headlineMedium)
     Text(gpsText(run.accuracyM.takeIf { run.signal == GpsSignal.GOOD || run.signal == GpsSignal.WEAK }))
+    if (run.distanceFromSteps) Text(stringResource(R.string.distance_from_steps))
     Number(
       R.string.distance,
       stringResource(R.string.kilometres, formatDistanceKm(run.distanceM)),
@@ -211,14 +223,34 @@ private fun RunningScreen(
       Number(R.string.time, formatDuration(run.movingMs))
       Number(R.string.average, stringResource(R.string.pace_per_km, formatPace(run.avgPaceSecPerKm)))
     }
-    Spacer(Modifier.weight(1f))
-    if (paused) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(32.dp)) {
+      Number(R.string.steps, run.steps.toString())
+      Number(
+        stringResource(R.string.pace_of_km, run.kilometre.km),
+        stringResource(R.string.pace_per_km, formatPace(run.kilometre.paceSecPerKm)),
+      )
+    }
+    Splits(run.splits, Modifier.weight(1f))
+    if (run.status != RunStatus.RECORDING) {
       MainButton(R.string.resume, onClick = onResume)
       OutlinedButton(onFinish, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
         Text(stringResource(R.string.finish))
       }
     } else {
       MainButton(R.string.pause, onClick = onPause)
+    }
+  }
+}
+
+/** Finished kilometres, the latest on top. */
+@Composable
+private fun Splits(splits: List<Split>, modifier: Modifier) {
+  LazyColumn(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    items(splits.asReversed(), key = { it.km }) { split ->
+      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        Text(stringResource(R.string.km_number, split.km))
+        Text(formatPace(paceSecPerKm(1000.0, split.movingMs)))
+      }
     }
   }
 }
@@ -247,9 +279,16 @@ private fun Number(
   @StringRes label: Int,
   value: String,
   style: TextStyle = MaterialTheme.typography.headlineLarge,
+) = Number(stringResource(label), value, style)
+
+@Composable
+private fun Number(
+  label: String,
+  value: String,
+  style: TextStyle = MaterialTheme.typography.headlineLarge,
 ) {
   Column {
-    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+    Text(label, style = MaterialTheme.typography.labelLarge)
     Text(value, style = style)
   }
 }
@@ -274,6 +313,7 @@ private fun textFor(missing: Missing, onlyApproximate: Boolean): Int =
     Missing.FINE_LOCATION ->
       if (onlyApproximate) R.string.need_precise_location else R.string.need_location
     Missing.GPS_OFF -> R.string.need_gps
+    Missing.STEPS -> R.string.need_steps
     Missing.NOTIFICATIONS -> R.string.need_notifications
     Missing.BATTERY -> R.string.need_battery
   }
@@ -282,6 +322,7 @@ private fun actionFor(missing: Missing): Int =
   when (missing) {
     Missing.FINE_LOCATION -> R.string.allow_location
     Missing.GPS_OFF -> R.string.turn_on_gps
+    Missing.STEPS -> R.string.allow_steps
     Missing.NOTIFICATIONS -> R.string.allow_notifications
     Missing.BATTERY -> R.string.allow_battery
   }
@@ -318,6 +359,18 @@ private fun PausedPreview() = LopaTheme {
   Surface { RunningScreen(previewRun.copy(status = RunStatus.PAUSED)) }
 }
 
+@Preview(name = "otomatis", widthDp = 390, heightDp = 844, showBackground = true)
+@Composable
+private fun AutoPausedPreview() = LopaTheme {
+  Surface { RunningScreen(previewRun.copy(status = RunStatus.AUTO_PAUSED)) }
+}
+
+@Preview(name = "langkah", widthDp = 390, heightDp = 844, showBackground = true)
+@Composable
+private fun StepDistancePreview() = LopaTheme {
+  Surface { RunningScreen(previewRun.copy(signal = GpsSignal.LOST, distanceFromSteps = true)) }
+}
+
 private val previewRun =
   RunState(
     status = RunStatus.RECORDING,
@@ -326,4 +379,7 @@ private val previewRun =
     avgPaceSecPerKm = 328,
     accuracyM = 4f,
     signal = GpsSignal.GOOD,
+    steps = 3_120,
+    splits = listOf(Split(1, 340_000), Split(2, 332_000), Split(3, 321_000)),
+    kilometre = CurrentKilometre(km = 4, meters = 460.0, paceSecPerKm = 312),
   )
