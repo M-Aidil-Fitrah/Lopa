@@ -6,6 +6,7 @@ import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingDao
 import com.lopa.app.data.RecordingStore
+import com.lopa.app.data.Split
 import com.lopa.app.data.inMemoryDatabase
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -148,6 +149,61 @@ class RecorderTest {
   }
 
   @Test
+  fun standingStillPausesAndSavesTheCutTime() = recorderTest {
+    gps = { runThenStand(runSeconds = 10) }
+    recorder.start(ActivityType.RUN)
+    seconds(17)
+
+    assertEquals(RunStatus.AUTO_PAUSED, session.state.value.status)
+    val saved = store.unfinished()!!
+    assertEquals(10_000, saved.movingMs)
+    assertEquals(10_000, dao.lastPointMs(saved.id))
+  }
+
+  @Test
+  fun autoPauseCanBeTurnedOff() = recorderTest {
+    autoPause = false
+    gps = { runThenStand(runSeconds = 10) }
+    recorder.start(ActivityType.RUN)
+    seconds(30)
+    assertEquals(RunStatus.RECORDING, session.state.value.status)
+    assertEquals(30_000, session.state.value.movingMs)
+  }
+
+  @Test
+  fun autoPauseCanBeOverruled() = recorderTest {
+    gps = { runThenStand(runSeconds = 10) }
+    recorder.start(ActivityType.RUN)
+    seconds(20)
+    recorder.resume()
+    assertEquals(RunStatus.RECORDING, session.state.value.status)
+    assertEquals(0, store.lastSegment(store.unfinished()!!.id))
+  }
+
+  @Test
+  fun stepsAndSplitsSurviveARestart() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(700)
+    recorder.finish()
+
+    val run = store.finished().first().single()
+    assertEquals(1_400, run.steps)
+    assertEquals(listOf(1, 2), store.splits(run.id).map { it.km })
+  }
+
+  @Test
+  fun continuedRecordingKeepsItsSplits() = recorderTest {
+    val id = store.begin(ActivityType.RUN, startedAtMs = 1_000)
+    val before = listOf(Split(1, 340_000))
+    store.save(id, emptyList(), Checkpoint(1_400.0, 480_000, 0, 0, steps = 900, splits = before))
+
+    recorder.start(ActivityType.RUN, resumeId = id)
+    seconds(2) // the screen shows a step one second after it is counted
+    assertEquals(before, session.state.value.splits)
+    assertEquals(902, session.state.value.steps)
+  }
+
+  @Test
   fun commandsWithoutARecordingDoNothing() = recorderTest {
     recorder.pause()
     recorder.resume()
@@ -182,6 +238,7 @@ class RecorderTest {
     val store = RecordingStore(dao, now = { WALL_START + now() })
     val session = RecordingSession()
     var gps: () -> Flow<GpsPoint> = ::steadyRun
+    var autoPause = true
     val recorder =
       Recorder(
         store = store,
@@ -190,6 +247,8 @@ class RecorderTest {
         elapsedMs = ::now,
         wallMs = { WALL_START + now() },
         scope = test.backgroundScope,
+        steps = twoStepsASecond(),
+        autoPause = { autoPause },
       )
 
     fun now(): Long = test.testScheduler.currentTime
@@ -207,6 +266,26 @@ class RecorderTest {
       while (true) {
         emit(pointNow())
         delay(1_000)
+      }
+    }
+
+    /** Steps stop together with the runner. */
+    fun runThenStand(runSeconds: Int): Flow<GpsPoint> = flow {
+      while (true) {
+        val moving = now() <= runSeconds * 1000L
+        if (!moving) standing = true
+        val northM = minOf(now() / 1000, runSeconds.toLong()) * 3.0
+        emit(point(northM, (now() / 1000).toInt(), speed = if (moving) 3f else 0f))
+        delay(1_000)
+      }
+    }
+
+    private var standing = false
+
+    private fun twoStepsASecond(): Flow<Long> = flow {
+      while (true) {
+        delay(1_000)
+        if (!standing) repeat(2) { emit(now()) }
       }
     }
 

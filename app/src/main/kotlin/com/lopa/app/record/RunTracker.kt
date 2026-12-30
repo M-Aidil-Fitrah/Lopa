@@ -2,11 +2,13 @@ package com.lopa.app.record
 
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Checkpoint
+import com.lopa.app.data.Split
 import com.lopa.app.format.paceSecPerKm
 
 enum class RunStatus {
   IDLE,
   RECORDING,
+  AUTO_PAUSED,
   PAUSED,
 }
 
@@ -27,51 +29,95 @@ data class RunState(
   val signal: GpsSignal = GpsSignal.SEARCHING,
   val pointCount: Int = 0,
   val longestGapMs: Long = 0,
+  val steps: Int = 0,
+  val splits: List<Split> = emptyList(),
+  val kilometre: CurrentKilometre = CurrentKilometre(),
+  val distanceFromSteps: Boolean = false,
 )
 
 /**
- * Counts time and distance for one recording. All times are milliseconds since boot, which keep
- * running evenly when the clock of the phone changes.
+ * Counts time, distance, steps and splits for one recording. All times are milliseconds since boot,
+ * which keep running evenly when the clock of the phone changes.
  */
 class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = null) {
   private val filter = PointFilter()
-  private var status = RunStatus.IDLE
+  private val movement = MovementDetector()
+  private val stride = Stride(activity)
+  private val splits = SplitTracker(resumeFrom?.splits.orEmpty())
   private var distanceM = resumeFrom?.distanceM ?: 0.0
   private var pointCount = resumeFrom?.pointCount ?: 0
   private var longestGapMs = resumeFrom?.longestGapMs ?: 0
+  private var steps = resumeFrom?.steps ?: 0
+  private var stepsSinceGoodPoint = 0
   private var movingBeforeMs = resumeFrom?.movingMs ?: 0
   private var movingSinceMs = 0L
   private var lastPointInSegmentMs: Long? = null
   private var lastSeen: GpsPoint? = null
+
+  var status = RunStatus.IDLE
+    private set
 
   fun start(nowMs: Long) {
     if (status == RunStatus.IDLE) beginSegment(nowMs)
   }
 
   fun pause(nowMs: Long) {
-    if (status != RunStatus.RECORDING) return
-    longestGapMs = longestGapAt(nowMs)
-    movingBeforeMs = movingAt(nowMs)
-    status = RunStatus.PAUSED
+    if (status == RunStatus.RECORDING) endSegment(nowMs, nowMs)
+    if (status != RunStatus.IDLE) status = RunStatus.PAUSED
   }
 
   fun resume(nowMs: Long) {
-    if (status == RunStatus.PAUSED) beginSegment(nowMs)
+    if (status == RunStatus.PAUSED || status == RunStatus.AUTO_PAUSED) beginSegment(nowMs)
+  }
+
+  /** Pauses when the runner has stood still for a while. Returns whether it just did. */
+  fun pauseIfStill(nowMs: Long): Boolean {
+    if (status != RunStatus.RECORDING) return false
+    val stoppedMs = movement.stillSince(nowMs) ?: return false
+    endSegment(nowMs, maxOf(stoppedMs, movingSinceMs))
+    status = RunStatus.AUTO_PAUSED
+    movement.reset(nowMs)
+    return true
   }
 
   /** Returns whether the point belongs to the recording. */
   fun onPoint(p: GpsPoint): Boolean {
+    val previous = lastSeen
     lastSeen = p
+    movement.onPoint(p)
+    if (status == RunStatus.AUTO_PAUSED) resumeIfMoving(previous)
     if (status != RunStatus.RECORDING || p.elapsedMs < movingSinceMs) return false
+
     longestGapMs = longestGapAt(p.elapsedMs)
     lastPointInSegmentMs = p.elapsedMs
     pointCount++
-    distanceM += filter.add(p)
+    val wasBridging = filter.isBridging
+    val meters = filter.add(p)
+    if (p.accuracyM <= MAX_ACCURACY_M) {
+      if (!wasBridging) stride.learn(meters, stepsSinceGoodPoint)
+      stepsSinceGoodPoint = 0
+    }
+    addDistance(meters, p.elapsedMs)
     return true
+  }
+
+  fun onStep(elapsedMs: Long) {
+    movement.onStep(elapsedMs)
+    if (status == RunStatus.AUTO_PAUSED) resumeIfMoving(lastSeen)
+    if (status != RunStatus.RECORDING || elapsedMs < movingSinceMs) return
+
+    steps++
+    stepsSinceGoodPoint++
+    if (signalAt(elapsedMs) == GpsSignal.GOOD) return
+    val meters = stepsSinceGoodPoint * stride.meters
+    stepsSinceGoodPoint = 0
+    filter.bridge(meters)
+    addDistance(meters, elapsedMs)
   }
 
   fun state(nowMs: Long): RunState {
     val movingMs = movingAt(nowMs)
+    val signal = signalAt(nowMs)
     return RunState(
       status = status,
       activity = activity,
@@ -79,24 +125,49 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
       movingMs = movingMs,
       avgPaceSecPerKm = paceSecPerKm(distanceM, movingMs),
       accuracyM = lastSeen?.accuracyM,
-      signal = signalAt(nowMs),
+      signal = signal,
       pointCount = pointCount,
       longestGapMs = longestGapAt(nowMs),
+      steps = steps,
+      splits = splits.splits,
+      kilometre = splits.current(distanceM, movingMs),
+      distanceFromSteps = signal != GpsSignal.GOOD && filter.isBridging,
     )
   }
 
   fun checkpoint(nowMs: Long) =
-    Checkpoint(distanceM, movingAt(nowMs), pointCount, longestGapAt(nowMs))
+    Checkpoint(distanceM, movingAt(nowMs), pointCount, longestGapAt(nowMs), steps, splits.splits)
+
+  fun movingAt(nowMs: Long): Long =
+    if (status == RunStatus.RECORDING) movingBeforeMs + nowMs - movingSinceMs else movingBeforeMs
 
   private fun beginSegment(nowMs: Long) {
     status = RunStatus.RECORDING
     movingSinceMs = nowMs
     lastPointInSegmentMs = null
+    stepsSinceGoodPoint = 0
     filter.resetAnchor()
+    movement.reset(nowMs)
   }
 
-  private fun movingAt(nowMs: Long): Long =
-    if (status == RunStatus.RECORDING) movingBeforeMs + nowMs - movingSinceMs else movingBeforeMs
+  private fun endSegment(nowMs: Long, stoppedMs: Long) {
+    longestGapMs = longestGapAt(nowMs)
+    movingBeforeMs = movingAt(stoppedMs)
+    splits.update(distanceM, movingBeforeMs)
+  }
+
+  /** Continues from the first sign of moving, measuring from where the runner was then. */
+  private fun resumeIfMoving(before: GpsPoint?) {
+    val sinceMs = movement.movingAgainSince() ?: return
+    beginSegment(sinceMs)
+    if (before != null && before.elapsedMs >= sinceMs) filter.add(before)
+  }
+
+  private fun addDistance(meters: Double, atMs: Long) {
+    if (meters <= 0) return
+    distanceM += meters
+    splits.update(distanceM, movingAt(atMs))
+  }
 
   private fun longestGapAt(nowMs: Long): Long {
     val last = lastPointInSegmentMs

@@ -98,8 +98,8 @@ private fun RunsPreview() = LopaTheme {
   Surface {
     RunsScreen(
       listOf(
-        RecordingEntity("1", ActivityType.RUN, 1_798_600_000_000, 1, 8020.0, 2_563_000, 2_560, 3_000, 0),
-        RecordingEntity("2", ActivityType.WALK, 1_798_500_000_000, 1, 2140.0, 1_500_000, 1_498, 12_000, 0),
+        RecordingEntity("1", ActivityType.RUN, 1_798_600_000_000, 1, 8020.0, 2_563_000, 2_560, 3_000, 7_100, 0),
+        RecordingEntity("2", ActivityType.WALK, 1_798_500_000_000, 1, 2140.0, 1_500_000, 1_498, 12_000, 2_900, 0),
       ),
       onBack = {},
     )

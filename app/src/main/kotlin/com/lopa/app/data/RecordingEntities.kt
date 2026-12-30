@@ -21,6 +21,7 @@ data class RecordingEntity(
   val movingMs: Long = 0,
   val pointCount: Int = 0,
   val longestGapMs: Long = 0,
+  val steps: Int = 0,
   val updatedAtMs: Long,
   val deletedAtMs: Long? = null,
   val syncedAtMs: Long? = null,
@@ -53,10 +54,35 @@ data class PointEntity(
   val speedMps: Float?,
 )
 
+/** Moving time spent on one full kilometre of a recording. */
+@Entity(
+  tableName = "split",
+  primaryKeys = ["recordingId", "km"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = RecordingEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["recordingId"],
+        onDelete = ForeignKey.CASCADE,
+      )
+    ],
+)
+data class SplitEntity(val recordingId: String, val km: Int, val movingMs: Long)
+
 /** Running totals saved together with the points, so an interrupted recording can continue. */
 data class Checkpoint(
   val distanceM: Double,
   val movingMs: Long,
   val pointCount: Int,
   val longestGapMs: Long,
+  val steps: Int = 0,
+  val splits: List<Split> = emptyList(),
 )
+
+/** Moving time spent on one full kilometre. */
+data class Split(val km: Int, val movingMs: Long)
+
+/** The totals to continue or finish an interrupted recording with. */
+fun RecordingEntity.checkpoint(splits: List<Split> = emptyList()) =
+  Checkpoint(distanceM, movingMs, pointCount, longestGapMs, steps, splits)

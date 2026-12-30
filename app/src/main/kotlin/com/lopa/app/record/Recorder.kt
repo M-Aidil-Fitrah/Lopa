@@ -3,21 +3,22 @@ package com.lopa.app.record
 import android.database.SQLException
 import android.util.Log
 import com.lopa.app.data.ActivityType
-import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingStore
+import com.lopa.app.data.checkpoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Runs one recording at a time: feeds GPS points to the tracker, shows progress every second and
- * saves it every five. [scope] must run on a single thread.
+ * Runs one recording at a time: feeds GPS points and steps to the tracker, shows progress every
+ * second and saves it every five. [scope] must run on a single thread.
  */
 class Recorder(
   private val store: RecordingStore,
@@ -26,6 +27,8 @@ class Recorder(
   private val elapsedMs: () -> Long,
   private val wallMs: () -> Long,
   private val scope: CoroutineScope,
+  private val steps: Flow<Long> = emptyFlow(),
+  private val autoPause: () -> Boolean = { true },
 ) {
   private class Active(val id: String, val tracker: RunTracker, var segment: Int) {
     val unsaved = mutableListOf<PointEntity>()
@@ -51,6 +54,7 @@ class Recorder(
       run.job =
         scope.launch {
           launch { collectPoints(run) }
+          launch { steps.collect(run.tracker::onStep) }
           keepTime(run)
         }
       true
@@ -68,8 +72,8 @@ class Recorder(
   suspend fun resume() {
     lock.withLock {
       val run = active ?: return
-      if (session.state.value.status != RunStatus.PAUSED) return
-      run.segment++
+      if (run.tracker.status == RunStatus.RECORDING) return
+      if (run.tracker.status == RunStatus.PAUSED) run.segment++
       run.tracker.resume(elapsedMs())
       publish(run)
     }
@@ -89,13 +93,7 @@ class Recorder(
 
   private suspend fun continued(id: String): Active? {
     val recording = store.unfinished()?.takeIf { it.id == id } ?: return null
-    val checkpoint =
-      Checkpoint(
-        recording.distanceM,
-        recording.movingMs,
-        recording.pointCount,
-        recording.longestGapMs,
-      )
+    val checkpoint = recording.checkpoint(store.splits(id))
     val segment = (store.lastSegment(id) ?: -1) + 1
     return Active(id, RunTracker(recording.activity, checkpoint), segment)
   }
@@ -115,15 +113,19 @@ class Recorder(
     var seconds = 0
     while (true) {
       delay(1_000)
+      val stopped = autoPause() && run.tracker.pauseIfStill(elapsedMs())
       publish(run)
-      if (++seconds % SAVE_EVERY_SECONDS == 0) lock.withLock { trySave(run) }
+      if (++seconds % SAVE_EVERY_SECONDS == 0 || stopped) {
+        lock.withLock { trySave(run, cutTimes = stopped) }
+      }
     }
   }
 
   /** A failed save, such as a full disk, keeps the points in memory for the next try. */
-  private suspend fun trySave(run: Active) {
+  private suspend fun trySave(run: Active, cutTimes: Boolean = false) {
     try {
       save(run)
+      if (cutTimes) store.cutPointTimes(run.id, run.tracker.movingAt(elapsedMs()))
     } catch (e: SQLException) {
       Log.w("Recorder", "Could not save the recording yet", e)
     }
@@ -141,7 +143,7 @@ class Recorder(
     PointEntity(
       recordingId = run.id,
       segment = run.segment,
-      movingMs = run.tracker.state(elapsedMs).movingMs,
+      movingMs = run.tracker.movingAt(elapsedMs),
       wallMs = wallMs,
       lat = lat,
       lon = lon,

@@ -3,12 +3,13 @@ package com.lopa.app.data
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-@Database(entities = [RecordingEntity::class, PointEntity::class], version = 1)
+@Database(entities = [RecordingEntity::class, PointEntity::class, SplitEntity::class], version = 1)
 abstract class LopaDatabase : RoomDatabase() {
   abstract fun recordings(): RecordingDao
 }
@@ -19,11 +20,15 @@ interface RecordingDao {
 
   @Insert suspend fun insertPoints(points: List<PointEntity>)
 
+  /** A finished kilometre never changes, so splits that are already saved stay as they are. */
+  @Insert(onConflict = OnConflictStrategy.IGNORE)
+  suspend fun insertSplits(splits: List<SplitEntity>)
+
   @Query(
     """
     UPDATE recording
     SET distanceM = :distanceM, movingMs = :movingMs, pointCount = :pointCount,
-      longestGapMs = :longestGapMs, updatedAtMs = :now
+      longestGapMs = :longestGapMs, steps = :steps, updatedAtMs = :now
     WHERE id = :id
     """
   )
@@ -33,6 +38,7 @@ interface RecordingDao {
     movingMs: Long,
     pointCount: Int,
     longestGapMs: Long,
+    steps: Int,
     now: Long,
   )
 
@@ -42,7 +48,16 @@ interface RecordingDao {
   @Transaction
   suspend fun save(id: String, points: List<PointEntity>, totals: Checkpoint, now: Long) {
     insertPoints(points)
-    updateTotals(id, totals.distanceM, totals.movingMs, totals.pointCount, totals.longestGapMs, now)
+    insertSplits(totals.splits.map { SplitEntity(id, it.km, it.movingMs) })
+    updateTotals(
+      id,
+      totals.distanceM,
+      totals.movingMs,
+      totals.pointCount,
+      totals.longestGapMs,
+      totals.steps,
+      now,
+    )
   }
 
   @Transaction
@@ -59,6 +74,16 @@ interface RecordingDao {
 
   @Query("SELECT MAX(segment) FROM point WHERE recordingId = :id")
   suspend fun lastSegment(id: String): Int?
+
+  /** Auto-pause cuts the wait from the time, so points from that wait move back to the cut. */
+  @Query("UPDATE point SET movingMs = :movingMs WHERE recordingId = :id AND movingMs > :movingMs")
+  suspend fun cutPointTimes(id: String, movingMs: Long)
+
+  @Query("SELECT MAX(movingMs) FROM point WHERE recordingId = :id")
+  suspend fun lastPointMs(id: String): Long
+
+  @Query("SELECT * FROM split WHERE recordingId = :id ORDER BY km")
+  suspend fun splits(id: String): List<SplitEntity>
 
   @Query("SELECT COUNT(*) FROM point WHERE recordingId = :id")
   suspend fun pointCount(id: String): Int

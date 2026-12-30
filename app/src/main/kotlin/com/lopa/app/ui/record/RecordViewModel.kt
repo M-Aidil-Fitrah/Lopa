@@ -3,9 +3,9 @@ package com.lopa.app.ui.record
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.lopa.app.data.ActivityType
-import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.data.RecordingStore
+import com.lopa.app.data.checkpoint
 import com.lopa.app.record.RecordingSession
 import com.lopa.app.record.RunState
 import com.lopa.app.record.RunStatus
@@ -56,14 +56,7 @@ class RecordViewModel(
   }
 
   fun keepUnfinished() = settle { recording ->
-    val saved =
-      Checkpoint(
-        recording.distanceM,
-        recording.movingMs,
-        recording.pointCount,
-        recording.longestGapMs,
-      )
-    store.finish(recording.id, endedAtMs = recording.updatedAtMs, saved)
+    store.finish(recording.id, endedAtMs = recording.updatedAtMs, recording.checkpoint())
   }
 
   fun discardUnfinished() = settle { recording -> store.discard(recording.id) }

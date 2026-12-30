@@ -94,6 +94,37 @@ class RecordingStoreTest {
     assertNotNull(store.unfinished())
   }
 
+  @Test
+  fun stepsAndSplitsAreSaved() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    val first = Split(1, 340_000)
+    val second = Split(2, 332_000)
+    store.save(id, emptyList(), Checkpoint(1_100.0, 360_000, 0, 0, 1_000, listOf(first)))
+    store.finish(id, 2_000, Checkpoint(2_000.0, 672_000, 0, 0, 1_900, listOf(first, second)))
+
+    assertEquals(1_900, store.finished().first().single().steps)
+    assertEquals(listOf(first, second), store.splits(id))
+  }
+
+  @Test
+  fun keepingAnInterruptedRunKeepsItsSplits() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    val splits = listOf(Split(1, 340_000))
+    store.save(id, emptyList(), Checkpoint(1_100.0, 360_000, 0, 0, 1_000, splits))
+    store.finish(id, 2_000, store.unfinished()!!.checkpoint())
+
+    assertEquals(splits, store.splits(id))
+    assertEquals(1_000, store.finished().first().single().steps)
+  }
+
+  @Test
+  fun discardRemovesSplits() = runBlocking {
+    val id = store.begin(ActivityType.RUN, 1_000)
+    store.save(id, emptyList(), Checkpoint(1_100.0, 360_000, 0, 0, 0, listOf(Split(1, 340_000))))
+    store.discard(id)
+    assertEquals(emptyList<Split>(), store.splits(id))
+  }
+
   private suspend fun finishedRun(startedAtMs: Long): String {
     val id = store.begin(ActivityType.RUN, startedAtMs)
     store.finish(id, startedAtMs + 500, Checkpoint(10.0, 500, 0, 0))
