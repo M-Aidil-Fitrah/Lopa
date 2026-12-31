@@ -132,6 +132,8 @@ class RecordingNotification(private val context: Context) {
       .addMetric(Metric(FixedText(notice.distance, context.getString(R.string.km)), context.getString(R.string.distance)))
       .addMetric(Metric(clock, context.getString(R.string.time)))
       .addMetric(last)
+      // Next to the clock at the top of the screen there is only room for the distance.
+      .setCriticalMetric(0)
   }
 
   private fun view(@LayoutRes layout: Int, state: RunState, notice: RunNotice) =
