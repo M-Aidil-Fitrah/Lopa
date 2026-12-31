@@ -1,6 +1,7 @@
 package com.lopa.app.sync
 
 import com.lopa.wire.WireItem
+import com.lopa.wire.WirePhoto
 import com.lopa.wire.WireRecording
 import com.lopa.wire.wireJson
 import java.io.IOException
@@ -43,6 +44,13 @@ interface SyncServer {
 
   /** All goals and other small things, with the deleted ones. */
   suspend fun items(): List<WireItem>
+
+  suspend fun send(photo: WirePhoto): Sent
+
+  /** All photos without their pictures, with the deleted ones. */
+  suspend fun photos(): List<WirePhoto>
+
+  suspend fun photo(id: String): WirePhoto?
 }
 
 class HttpSyncServer(
@@ -57,22 +65,29 @@ class HttpSyncServer(
   override suspend fun send(item: WireItem): Sent =
     put("/v1/items/${item.kind}/${item.id}", wireJson.encodeToString(item))
 
-  override suspend fun items(): List<WireItem> =
-    ask("GET", "/v1/items") { status, connection ->
+  override suspend fun send(photo: WirePhoto): Sent =
+    put("/v1/photos/${photo.id}", wireJson.encodeToString(photo))
+
+  override suspend fun items(): List<WireItem> = list("/v1/items")
+
+  override suspend fun summaries(): List<WireRecording> = list("/v1/recordings")
+
+  override suspend fun photos(): List<WirePhoto> = list("/v1/photos")
+
+  override suspend fun recording(id: String): WireRecording? = one("/v1/recordings/$id")
+
+  override suspend fun photo(id: String): WirePhoto? = one("/v1/photos/$id")
+
+  private suspend inline fun <reified T> list(path: String): List<T> =
+    ask("GET", path) { status, connection ->
       if (status != 200) throw problemOf(status)
       wireJson.decodeFromString(connection.text())
     }
 
-  override suspend fun summaries(): List<WireRecording> =
-    ask("GET", "/v1/recordings") { status, connection ->
-      if (status != 200) throw problemOf(status)
-      wireJson.decodeFromString(connection.text())
-    }
-
-  override suspend fun recording(id: String): WireRecording? =
-    ask("GET", "/v1/recordings/$id") { status, connection ->
+  private suspend inline fun <reified T> one(path: String): T? =
+    ask("GET", path) { status, connection ->
       when (status) {
-        200 -> wireJson.decodeFromString<WireRecording>(connection.text())
+        200 -> wireJson.decodeFromString<T>(connection.text())
         404 -> null
         else -> throw problemOf(status)
       }

@@ -5,6 +5,8 @@ import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.inMemoryDatabase
+import com.lopa.app.photo.MemoryFiles
+import com.lopa.app.photo.Photos
 import com.lopa.app.progress.GoalStore
 import com.lopa.app.progress.WeekGoal
 import javax.crypto.KeyGenerator
@@ -177,6 +179,7 @@ class SyncCenterTest {
     SyncCenter(
       database.recordings(),
       database.items(),
+      Photos(database.photos(), MemoryFiles()),
       SyncAccount(prefs, SecretBox { key }),
       schedule = { scheduled++ },
       serverAt = { address, token -> server.also { asked += address to token } },

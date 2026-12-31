@@ -2,19 +2,24 @@ package com.lopa.app.sync
 
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Checkpoint
+import com.lopa.app.data.Edits
 import com.lopa.app.data.Feel
 import com.lopa.app.data.Lap
 import com.lopa.app.data.LapKind
+import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.Split
 import com.lopa.app.data.inMemoryDatabase
+import com.lopa.app.photo.MemoryFiles
+import com.lopa.app.photo.Photos
 import com.lopa.app.training.Intervals
 import com.lopa.app.training.toJson
 import com.lopa.app.training.workoutOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -26,7 +31,8 @@ class SyncTest {
   private val phone = inMemoryDatabase()
   private val store = RecordingStore(phone.recordings(), now = { now })
   private val server = FakeServer()
-  private val sync = Sync(phone.recordings(), phone.items())
+  private val photos = Photos(phone.photos(), MemoryFiles(), now = { now })
+  private val sync = Sync(phone.recordings(), phone.items(), photos)
 
   @After fun close() = phone.close()
 
@@ -52,7 +58,7 @@ class SyncTest {
     sync.sendAll(server)
 
     val other = inMemoryDatabase()
-    Sync(other.recordings(), other.items()).restore(server)
+    syncOf(other).restore(server)
     val there = RecordingStore(other.recordings())
     assertEquals(Intervals(), workoutOf(there.recording(id).first()!!.workout))
     assertEquals(laps, there.laps(id))
@@ -64,7 +70,7 @@ class SyncTest {
     val id = finishedRun()
     sync.sendAll(server)
     now = 20
-    store.edit(id, ActivityType.WALK, "Taman", Feel.EASY)
+    store.edit(id, Edits(ActivityType.WALK, "Taman", Feel.EASY))
     assertEquals(1, unsent())
     sync.sendAll(server)
     assertEquals("Taman", server.kept.getValue(id).name)
@@ -78,7 +84,7 @@ class SyncTest {
     server.whileSending = {
       server.whileSending = {}
       now = 30
-      store.edit(id, ActivityType.RUN, "Baru", null)
+      store.edit(id, Edits(ActivityType.RUN, "Baru", null))
     }
     sync.sendAll(server)
     assertEquals(1, unsent())
@@ -122,7 +128,7 @@ class SyncTest {
     sync.sendAll(server)
     server.kept[id] = server.kept.getValue(id).copy(name = "Dari HP lain", updatedAtMs = 99)
     now = 50
-    store.edit(id, ActivityType.RUN, "Lama", null)
+    store.edit(id, Edits(ActivityType.RUN, "Lama", null))
     sync.sendAll(server)
     val run = store.recording(id).first()!!
     assertEquals("Dari HP lain", run.name)
@@ -145,14 +151,14 @@ class SyncTest {
   fun aNewPhoneGetsEverythingBack() = runBlocking {
     val id = finishedRun()
     now = 20
-    store.edit(id, ActivityType.WALK, "Taman", Feel.HARD)
+    store.edit(id, Edits(ActivityType.WALK, "Taman", Feel.HARD))
     val gone = finishedRun(startedAtMs = 7)
     store.delete(gone)
     sync.sendAll(server)
 
     val newPhone = inMemoryDatabase()
     val steps = mutableListOf<Pair<Int, Int>>()
-    val restored = Sync(newPhone.recordings(), newPhone.items()).restore(server) { done, of -> steps += done to of }
+    val restored = syncOf(newPhone).restore(server) { done, of -> steps += done to of }
     val newStore = RecordingStore(newPhone.recordings())
     assertEquals(1, restored)
     assertEquals(listOf(0 to 1, 1 to 1), steps)
@@ -166,7 +172,7 @@ class SyncTest {
     )
     assertEquals(listOf(id), newStore.finished().first().map { it.id })
     assertEquals(0, newPhone.recordings().unsentCount().first())
-    assertEquals(0, Sync(newPhone.recordings(), newPhone.items()).restore(server))
+    assertEquals(0, syncOf(newPhone).restore(server))
     newPhone.close()
   }
 
@@ -177,7 +183,7 @@ class SyncTest {
     val removed = finishedRun(startedAtMs = 9)
     sync.sendAll(server)
     now = 60
-    store.edit(id, ActivityType.RUN, "Lebih baru", null)
+    store.edit(id, Edits(ActivityType.RUN, "Lebih baru", null))
     store.delete(removed)
     server.kept.remove(local)
     assertEquals(0, sync.restore(server))
@@ -206,7 +212,7 @@ class SyncTest {
     val same = finishedRun(startedAtMs = 3)
     val gone = finishedRun(startedAtMs = 4)
     now = 20
-    store.edit(outdated, ActivityType.RUN, "Baru", null)
+    store.edit(outdated, Edits(ActivityType.RUN, "Baru", null))
     store.delete(gone)
     sync.sendAll(server)
     assertEquals(0, sync.compare(server))
@@ -230,7 +236,7 @@ class SyncTest {
     store.delete(gone)
     sync.sendAll(server)
     val newPhone = inMemoryDatabase()
-    assertEquals(1, Sync(newPhone.recordings(), newPhone.items()).compare(server))
+    assertEquals(1, syncOf(newPhone).compare(server))
     newPhone.close()
   }
 
@@ -239,11 +245,11 @@ class SyncTest {
     val id = finishedRun()
     sync.sendAll(server)
     now = 3
-    store.edit(id, ActivityType.RUN, "Mundur", null)
+    store.edit(id, Edits(ActivityType.RUN, "Mundur", null))
     sync.sendAll(server)
     assertEquals("Mundur", server.kept.getValue(id).name)
     // Twice in the same millisecond is no different.
-    store.edit(id, ActivityType.RUN, "Lagi", null)
+    store.edit(id, Edits(ActivityType.RUN, "Lagi", null))
     sync.sendAll(server)
     assertEquals("Lagi", server.kept.getValue(id).name)
     store.delete(id)
@@ -260,7 +266,7 @@ class SyncTest {
     watched.save(id, emptyList(), Checkpoint(1.0, 1, 0, 0))
     assertEquals(0, changes)
     watched.finish(id, 2, Checkpoint(1.0, 1, 0, 0))
-    watched.edit(id, ActivityType.RUN, null, null)
+    watched.edit(id, Edits(ActivityType.RUN, null, null))
     watched.delete(id)
     assertEquals(3, changes)
   }
@@ -277,5 +283,96 @@ class SyncTest {
     store.save(id, points, Checkpoint(1_020.5, 330_000, 2, 100, steps = 940, splits = listOf(Split(1, 324_000, 921))))
     store.finish(id, startedAtMs + 5_000, Checkpoint(1_020.5, 330_000, 2, 100, 940, listOf(Split(1, 324_000, 921))))
     return id
+  }
+
+  @Test
+  fun whatWasPickedAfterTheRunComesBackToo() = runBlocking {
+    val id = store.begin(ActivityType.WALK, startedAtMs = 5)
+    store.finish(id, 500_000, Checkpoint(400.0, 146_000, 0, 0, steps = 280, rhythm = listOf(110, 112, 58)))
+    store.edit(id, Edits(ActivityType.WALK, null, null, shoeId = "daily", hidesStart = false))
+    sync.sendAll(server)
+
+    val other = inMemoryDatabase()
+    syncOf(other).restore(server)
+    val there = RecordingStore(other.recordings()).recording(id).first()!!
+    assertEquals("daily", there.shoeId)
+    assertEquals(false, there.hidesStart)
+    assertEquals("110,112,58", there.rhythm)
+    other.close()
+  }
+
+  @Test
+  fun photosAreSentOnceAndComeBack() = runBlocking {
+    val id = finishedRun()
+    val photo = photos.add(id, JPEG)
+    assertEquals(1, photos.unsentCount.first())
+    sync.sendAll(server)
+    sync.sendAll(server)
+    assertEquals(0, photos.unsentCount.first())
+    assertEquals(1, server.photosSent)
+
+    val other = inMemoryDatabase()
+    val files = MemoryFiles()
+    val there = Photos(other.photos(), files)
+    val restoring = Sync(other.recordings(), other.items(), there)
+    assertEquals(1, restoring.compare(server))
+    restoring.restore(server)
+    assertEquals(listOf(photo), there.of(id).first().map { it.id })
+    assertArrayEquals(JPEG, files.read(photo))
+    assertEquals(0, there.unsentCount.first())
+    assertEquals(0, restoring.compare(server))
+    other.close()
+  }
+
+  @Test
+  fun aPhotoThatIsStillMissingIsFetchedTheNextTime() = runBlocking {
+    val id = finishedRun()
+    photos.add(id, JPEG)
+    sync.sendAll(server)
+    val other = inMemoryDatabase()
+    val there = Photos(other.photos(), MemoryFiles())
+    val restoring = Sync(other.recordings(), other.items(), there)
+    server.losesPhotos = true
+    restoring.restore(server)
+    assertEquals(1, restoring.compare(server))
+    server.losesPhotos = false
+    restoring.restore(server)
+    assertEquals(1, there.of(id).first().size)
+    other.close()
+  }
+
+  @Test
+  fun aDeletedPhotoIsGoneOnTheServerAndOnOtherPhones() = runBlocking {
+    val id = finishedRun()
+    val photo = photos.add(id, JPEG)
+    sync.sendAll(server)
+    val other = inMemoryDatabase()
+    val there = Photos(other.photos(), MemoryFiles())
+    val restoring = Sync(other.recordings(), other.items(), there)
+    restoring.restore(server)
+
+    photos.delete(photo)
+    sync.sendAll(server)
+    assertNull(server.photos.getValue(photo).jpeg)
+    restoring.restore(server)
+    assertEquals(0, there.of(id).first().size)
+    other.close()
+  }
+
+  @Test
+  fun theServerGetsAPhotoAgainThatItLost() = runBlocking {
+    val photo = photos.add(finishedRun(), JPEG)
+    sync.sendAll(server)
+    server.photos.clear()
+    sync.compare(server)
+    sync.sendAll(server)
+    assertTrue(photo in server.photos)
+  }
+
+  private fun syncOf(phone: LopaDatabase) =
+    Sync(phone.recordings(), phone.items(), Photos(phone.photos(), MemoryFiles()))
+
+  private companion object {
+    val JPEG = byteArrayOf(-1, -40, 1, 2, 3)
   }
 }

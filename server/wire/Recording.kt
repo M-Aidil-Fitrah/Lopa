@@ -29,6 +29,9 @@ data class WireRecording(
   val points: List<WirePoint> = emptyList(),
   val workout: String? = null,
   val laps: List<WireLap> = emptyList(),
+  val shoe: String? = null,
+  val hidesStart: Boolean? = null,
+  val rhythm: String? = null,
 )
 
 @Serializable data class WireSplit(val km: Int, val movingMs: Long, val steps: Int? = null)

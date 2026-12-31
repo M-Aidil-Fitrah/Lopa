@@ -1,6 +1,7 @@
 package com.lopa.app.progress
 
 import com.lopa.app.data.ActivityType
+import com.lopa.app.data.Edits
 import com.lopa.app.data.Effort
 import com.lopa.app.data.RaceDistance.FIVE_KM
 import com.lopa.app.data.RaceDistance.ONE_KM
@@ -40,9 +41,9 @@ class EffortsTest {
   fun aWalkHasNoRecordsUntilItIsARun() = keepingUp {
     val id = finished { run(1_050.0, 315) }
     waitFor { it.size == 1 }
-    store.edit(id, ActivityType.WALK, null, null)
+    store.edit(id, Edits(ActivityType.WALK, null, null))
     waitFor { it.isEmpty() }
-    store.edit(id, ActivityType.RUN, null, null)
+    store.edit(id, Edits(ActivityType.RUN, null, null))
     waitFor { it.size == 1 }
   }
 

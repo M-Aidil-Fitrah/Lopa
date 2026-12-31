@@ -86,4 +86,12 @@ class FormatsTest {
     assertEquals("1:12", formatHours(4_350_000))
     assertEquals("0:05", formatHours(300_000))
   }
+
+  @Test
+  fun aLongWayNeedsNoTenths() {
+    assertEquals("7,5", formatWholeKm(7_500.0))
+    assertEquals("99,9", formatWholeKm(99_900.0))
+    assertEquals("226", formatWholeKm(226_300.0))
+    assertEquals("1.204", formatWholeKm(1_204_000.0))
+  }
 }

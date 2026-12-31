@@ -45,6 +45,7 @@ import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Feel
 import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
+import com.lopa.app.data.edits
 import com.lopa.app.format.formatCount
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
@@ -78,7 +79,7 @@ fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
       onClose = onSaved,
       onSave = { name, feel ->
         scope.launch {
-          app.store.edit(id, recording.activity, name, feel)
+          app.store.edit(id, recording.edits().copy(name = name, feel = feel))
           onSaved()
         }
       },

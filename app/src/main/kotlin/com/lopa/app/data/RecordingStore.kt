@@ -61,6 +61,8 @@ class RecordingStore(
       Replay(dao.points(recording.id), recording.distanceM, recording.movingMs)
     }
 
+  suspend fun points(id: String): List<PointEntity> = dao.points(id)
+
   /** The way as recorded, oldest spot first. */
   suspend fun route(id: String): List<RoutePoint> = dao.route(id)
 
@@ -69,8 +71,13 @@ class RecordingStore(
   /** One finished recording, or null once it is deleted. */
   fun recording(id: String): Flow<RecordingEntity?> = dao.recording(id)
 
-  suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?) {
-    dao.edit(id, activity, name, feel, now())
+  suspend fun edit(id: String, edits: Edits) {
+    dao.edit(id, edits.activity, edits.name, edits.feel, edits.shoeId, edits.hidesStart, now())
+    onChange()
+  }
+
+  suspend fun wear(id: String, shoeId: String?) {
+    dao.wear(id, shoeId, now())
     onChange()
   }
 

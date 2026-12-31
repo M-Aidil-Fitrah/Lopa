@@ -122,4 +122,17 @@ class RunTrackerTest {
     assertEquals(328, restored.state(0).avgPaceSecPerKm)
     assertNull(tracker.state(0).avgPaceSecPerKm)
   }
+
+  @Test
+  fun stepsAreKeptByTheMinuteOfMoving() {
+    val walk = RunTracker(ActivityType.WALK, Checkpoint(80.0, 61_000, 0, 0, rhythm = listOf(111, 2)))
+    walk.start(1_000_000)
+    walk.onStep(1_001_000)
+    walk.pause(1_010_000)
+    walk.onStep(1_015_000)
+    walk.resume(2_000_000)
+    walk.onStep(2_050_000)
+    walk.onStep(2_170_000)
+    assertEquals(listOf(111, 3, 1, 0, 1), walk.checkpoint(2_171_000).rhythm)
+  }
 }

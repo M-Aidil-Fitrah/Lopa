@@ -150,6 +150,29 @@ class MigrationTest {
     db.close()
   }
 
+  /** Shoes, photos and hiding the start are new in version seven. */
+  @Test
+  fun recordingsFromVersionSixHideTheirStart() = runBlocking {
+    val file = File(folder.root, "lopa.db")
+    val old = BundledSQLiteDriver().open(file.path)
+    createStatements(version = 6).forEach { old.execSQL(it) }
+    old.execSQL(
+      "INSERT INTO recording VALUES ('old', 'RUN', 1000, 9000, 1200.0, 700000, 0, 900, 1500, 2000, NULL, 2000, 'Taman', NULL, 0, NULL)"
+    )
+    old.execSQL("PRAGMA user_version = 6")
+    old.close()
+
+    val db = open(file)
+    val run = RecordingStore(db.recordings()).finished().first().single()
+    assertEquals("Taman", run.name)
+    assertEquals(true, run.hidesStart)
+    assertNull(run.shoeId)
+    assertNull(run.rhythm)
+    assertEquals(0, db.recordings().unsentCount().first())
+    assertEquals(0, db.photos().unsentCount().first())
+    db.close()
+  }
+
   private fun open(file: File): LopaDatabase {
     val context =
       object : ContextWrapper(null) {

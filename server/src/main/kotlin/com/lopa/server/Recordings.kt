@@ -32,6 +32,8 @@ class Recordings(private val database: DataSource) {
           points = emptyList(),
           workout = null,
           laps = emptyList(),
+          shoe = null,
+          rhythm = null,
         )
       } else {
         recording
@@ -47,6 +49,11 @@ class Recordings(private val database: DataSource) {
         if (deleted) {
           connection.prepareStatement("DELETE FROM track WHERE recording_id = ?").use {
             it.setObject(1, id)
+            it.executeUpdate()
+          }
+          connection.prepareStatement(DELETE_PHOTOS).use {
+            it.setLong(1, recording.deletedAtMs)
+            it.setObject(2, id)
             it.executeUpdate()
           }
         } else {
@@ -121,6 +128,9 @@ class Recordings(private val database: DataSource) {
     setString(14, wireJson.encodeToString(recording.splits))
     setString(15, recording.workout?.replace("\u0000", ""))
     setString(16, wireJson.encodeToString(recording.laps))
+    setString(17, recording.shoe?.replace("\u0000", ""))
+    setObject(18, recording.hidesStart, Types.BOOLEAN)
+    setString(19, recording.rhythm?.replace("\u0000", ""))
   }
 
   private fun ResultSet.summary() =
@@ -139,6 +149,9 @@ class Recordings(private val database: DataSource) {
       name = getString("name"),
       feel = getString("feel"),
       workout = getString("workout"),
+      shoe = getString("shoe"),
+      hidesStart = getObject("hides_start") as Boolean?,
+      rhythm = getString("rhythm"),
     )
 
   private companion object {
@@ -146,7 +159,7 @@ class Recordings(private val database: DataSource) {
       listOf(
         "activity", "started_at_ms", "ended_at_ms", "distance_m", "moving_ms", "point_count",
         "longest_gap_ms", "steps", "updated_at_ms", "deleted_at_ms", "name", "feel", "splits",
-        "workout", "laps",
+        "workout", "laps", "shoe", "hides_start", "rhythm",
       )
     val SAVE =
       """
@@ -161,6 +174,8 @@ class Recordings(private val database: DataSource) {
       INSERT INTO track (recording_id, points) VALUES (?, ?)
       ON CONFLICT (recording_id) DO UPDATE SET points = excluded.points
       """
+    const val DELETE_PHOTOS =
+      "UPDATE photo SET deleted_at_ms = ?, jpeg = NULL WHERE recording_id = ? AND deleted_at_ms IS NULL"
     const val FIND =
       "SELECT * FROM recording LEFT JOIN track ON recording_id = recording.id WHERE recording.id = ?"
   }

@@ -140,7 +140,7 @@ class RecordingStoreTest {
   fun editChangesWhatTheRunnerChose() = runBlocking {
     val id = finishedRun(startedAtMs = 1_000)
     now = 7_000
-    store.edit(id, ActivityType.WALK, name = "Keliling kampung", feel = Feel.HARD)
+    store.edit(id, Edits(ActivityType.WALK, name = "Keliling kampung", feel = Feel.HARD))
 
     val edited = store.recording(id).first()!!
     assertEquals(ActivityType.WALK, edited.activity)
@@ -153,8 +153,8 @@ class RecordingStoreTest {
   @Test
   fun editCanClearNameAndFeel() = runBlocking {
     val id = finishedRun(startedAtMs = 1_000)
-    store.edit(id, ActivityType.RUN, name = "Lomba", feel = Feel.VERY_HARD)
-    store.edit(id, ActivityType.RUN, name = null, feel = null)
+    store.edit(id, Edits(ActivityType.RUN, name = "Lomba", feel = Feel.VERY_HARD))
+    store.edit(id, Edits(ActivityType.RUN, name = null, feel = null))
 
     val edited = store.recording(id).first()!!
     assertNull(edited.name)
@@ -183,7 +183,7 @@ class RecordingStoreTest {
     val totals = Checkpoint(1_100.0, 360_000, 1, 0, 0, listOf(Split(1, 340_000)))
     store.save(id, listOf(point(id)), totals)
     store.finish(id, 2_000, totals)
-    store.edit(id, ActivityType.RUN, name = "Rahasia", feel = Feel.EASY)
+    store.edit(id, Edits(ActivityType.RUN, name = "Rahasia", feel = Feel.EASY, shoeId = "daily"))
     now = 8_000
     store.delete(id)
 
@@ -194,6 +194,8 @@ class RecordingStoreTest {
     assertEquals(8_000, mark.updatedAtMs)
     assertNull(mark.name)
     assertNull(mark.feel)
+    assertNull(mark.shoeId)
+    assertNull(mark.rhythm)
   }
 
   private suspend fun finishedRun(startedAtMs: Long): String {
@@ -214,4 +216,23 @@ class RecordingStoreTest {
       accuracyM = 4f,
       speedMps = null,
     )
+
+  @Test
+  fun theRhythmGoesOnWhenARecordingIsContinued() = runBlocking {
+    val id = store.begin(ActivityType.WALK, startedAtMs = 5)
+    store.save(id, emptyList(), Checkpoint(80.0, 61_000, 0, 0, steps = 113, rhythm = listOf(111, 2)))
+    val run = store.unfinished()!!
+    assertEquals(listOf(111, 2), run.checkpoint().rhythm)
+  }
+
+  @Test
+  fun aShoeCanBePutOnWithoutChangingTheRest() = runBlocking {
+    val id = store.begin(ActivityType.RUN, startedAtMs = 5)
+    store.finish(id, 500_000, Checkpoint(1_000.0, 300_000, 0, 0))
+    store.edit(id, Edits(ActivityType.RUN, "Lomba", Feel.HARD, hidesStart = false))
+    store.wear(id, "fast")
+    val run = store.recording(id).first()!!
+    assertEquals(Edits(ActivityType.RUN, "Lomba", Feel.HARD, "fast", hidesStart = false), run.edits())
+    store.delete(id)
+  }
 }

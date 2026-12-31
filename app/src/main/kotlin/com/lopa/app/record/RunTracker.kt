@@ -64,6 +64,7 @@ class RunTracker(
   private val splits = SplitTracker(resumeFrom?.splits.orEmpty())
   private val laps = LapTracker(workout.parts, resumeFrom?.laps.orEmpty())
   private val climb = ClimbMeter()
+  private val rhythm = RhythmMeter(resumeFrom?.rhythm.orEmpty())
   private var distanceM = resumeFrom?.distanceM ?: 0.0
   private var pointCount = resumeFrom?.pointCount ?: 0
   private var longestGapMs = resumeFrom?.longestGapMs ?: 0
@@ -146,6 +147,7 @@ class RunTracker(
     if (status != RunStatus.RECORDING || elapsedMs < movingSinceMs) return
 
     steps++
+    rhythm.step(movingAt(elapsedMs))
     stepsSinceGoodPoint++
     stepsSinceMovedOn++
     val uncounted =
@@ -201,6 +203,7 @@ class RunTracker(
       steps,
       splits.splits,
       laps.laps,
+      rhythm.minutes,
     )
 
   fun movingAt(nowMs: Long): Long =

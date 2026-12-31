@@ -26,6 +26,7 @@ import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Feel
 import com.lopa.app.data.RecordingEntity
+import com.lopa.app.data.edits
 import com.lopa.app.format.nameToSave
 import com.lopa.app.ui.parts.ActivitySwitch
 import com.lopa.app.ui.parts.BigButton
@@ -46,7 +47,7 @@ fun EditRoute(id: String, onBack: () -> Unit) {
       onBack = onBack,
       onSave = { activity, name, feel ->
         scope.launch {
-          app.store.edit(id, activity, name, feel)
+          app.store.edit(id, recording.edits().copy(activity = activity, name = name, feel = feel))
           onBack()
         }
       },

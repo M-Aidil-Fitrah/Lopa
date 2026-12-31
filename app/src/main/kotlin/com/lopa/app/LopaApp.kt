@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.room.Room
 import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RecordingStore
+import com.lopa.app.photo.PhotoFolder
+import com.lopa.app.photo.Photos
 import com.lopa.app.progress.Efforts
 import com.lopa.app.progress.GoalStore
 import com.lopa.app.record.LocationSource
@@ -17,6 +19,7 @@ import com.lopa.app.route.RouteStore
 import com.lopa.app.route.TileFiles
 import com.lopa.app.route.Tracks
 import com.lopa.app.settings.Settings
+import com.lopa.app.shoes.ShoeStore
 import com.lopa.app.steps.DailySteps
 import com.lopa.app.steps.DayStepSource
 import com.lopa.app.steps.StepDays
@@ -45,10 +48,14 @@ class LopaApp : Application() {
   val roads by lazy { Roads(TileFiles(File(cacheDir, "roads"))) }
   val goals by lazy { GoalStore(database.items(), onChange = { sync.changed() }) }
   val plans by lazy { PlanStore(database.items(), onChange = { sync.changed() }) }
-  val sync by lazy {
+  val shoes by lazy { ShoeStore(database.items(), onChange = { sync.changed() }) }
+  val photoFolder by lazy { PhotoFolder(File(filesDir, "photos")) }
+  val photos: Photos by lazy { Photos(database.photos(), photoFolder, onChange = { sync.changed() }) }
+  val sync: SyncCenter by lazy {
     SyncCenter(
       database.recordings(),
       database.items(),
+      photos,
       SyncAccount(getSharedPreferences("sync", MODE_PRIVATE)),
       schedule = { SyncWorker.schedule(this) },
     )
@@ -72,6 +79,7 @@ class LopaApp : Application() {
     super.onCreate()
     scope.launch { efforts.keepUp() }
     scope.launch { tracks.keepUp() }
+    scope.launch { photos.keepTidy() }
     scope.launch(Dispatchers.Default) {
       if (dailySteps.source.isAvailable) StepWorker.schedule(this@LopaApp)
     }

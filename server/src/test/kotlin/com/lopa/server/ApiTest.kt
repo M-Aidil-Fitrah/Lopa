@@ -5,6 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.lopa.wire.WireItem
 import com.lopa.wire.WireLap
+import com.lopa.wire.WirePhoto
 import com.lopa.wire.WirePoint
 import com.lopa.wire.WireRecording
 import com.lopa.wire.WireSplit
@@ -22,6 +23,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres
 import java.io.ByteArrayOutputStream
+import java.util.Base64
 import java.util.UUID
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
@@ -59,13 +61,16 @@ class ApiTest {
         ),
       workout = """{"type":"intervals","repeats":4}""",
       laps = listOf(WireLap("WARM_UP", 1_000.25, 330_000), WireLap("REPEAT", 234.3, 70_000)),
+      shoe = "daily",
+      hidesStart = false,
+      rhythm = "160,164,12",
     )
 
   private val goal = WireItem("time-goal", "FIVE_KM", updatedAtMs = 10, body = """{"movingMs":1500000}""")
 
   @AfterTest
   fun empty() {
-    database.connection.use { it.createStatement().execute("TRUNCATE recording, item CASCADE") }
+    database.connection.use { it.createStatement().execute("TRUNCATE recording, item, photo CASCADE") }
   }
 
   @Test
@@ -137,6 +142,8 @@ class ApiTest {
     assertEquals(null, left.name)
     assertEquals(null, left.feel)
     assertEquals(null, left.workout)
+    assertEquals(null, left.shoe)
+    assertEquals(null, left.rhythm)
     assertTrue(left.points.isEmpty() && left.splits.isEmpty() && left.laps.isEmpty())
     database.connection.use {
       val rows = it.createStatement().executeQuery("SELECT count(*) FROM track")
@@ -231,8 +238,60 @@ class ApiTest {
     for (secret in listOf("6.2186", "106.80", TOKEN, "pagi")) assertFalse(secret in text, text)
   }
 
+  private val jpeg = Base64.getEncoder().encodeToString(byteArrayOf(-1, -40, -1, 1, 2, 3))
+  private val photo = WirePhoto(UUID.randomUUID().toString(), run.id, addedAtMs = 5, jpeg = jpeg)
+
+  @Test
+  fun aPhotoComesBackExactlyAsSent() = api {
+    assertEquals(HttpStatusCode.NoContent, send(photo).status)
+    assertEquals(HttpStatusCode.NoContent, send(photo).status)
+    assertEquals(listOf(photo.copy(jpeg = null)), photos())
+    assertEquals(photo, wireJson.decodeFromString(read("/v1/photos/${photo.id}").bodyAsText()))
+    assertEquals(HttpStatusCode.NotFound, read("/v1/photos/${UUID.randomUUID()}").status)
+  }
+
+  @Test
+  fun aDeletedPhotoStaysDeleted() = api {
+    send(photo)
+    send(photo.copy(jpeg = null, deletedAtMs = 9))
+    // An answer that got lost makes a phone send again.
+    send(photo)
+    assertEquals(photo.copy(jpeg = null, deletedAtMs = 9), photos().single())
+    assertEquals(null, wireJson.decodeFromString<WirePhoto>(read("/v1/photos/${photo.id}").bodyAsText()).jpeg)
+  }
+
+  @Test
+  fun photosGoWithTheirRecording() = api {
+    send(run)
+    send(photo)
+    send(run.copy(deletedAtMs = 20_000, updatedAtMs = 20_000))
+    assertEquals(20_000, photos().single().deletedAtMs)
+  }
+
+  @Test
+  fun onlyAPhotoIsTakenAsOne() = api {
+    val text = Base64.getEncoder().encodeToString("<html>".encodeToByteArray())
+    for (bad in listOf(photo.copy(jpeg = null), photo.copy(jpeg = "%"), photo.copy(jpeg = text), photo.copy(recordingId = "1"))) {
+      assertEquals(HttpStatusCode.BadRequest, send(bad).status)
+    }
+    assertEquals(HttpStatusCode.BadRequest, send(photo, path = "${UUID.randomUUID()}").status)
+    assertEquals(HttpStatusCode.Unauthorized, send(photo, token = "x").status)
+    assertEquals(HttpStatusCode.Unauthorized, read("/v1/photos", "x").status)
+    assertEquals(HttpStatusCode.Unauthorized, read("/v1/photos/${photo.id}", "x").status)
+    assertEquals(0, photos().size)
+  }
+
+  private suspend fun HttpClient.send(photo: WirePhoto, token: String? = TOKEN, path: String = photo.id) =
+    put("/v1/photos/$path") {
+      if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
+      setBody(gzip(wireJson.encodeToString(photo)))
+    }
+
+  private suspend fun HttpClient.photos(): List<WirePhoto> =
+    wireJson.decodeFromString(read("/v1/photos").bodyAsText())
+
   private fun api(source: DataSource = database, test: suspend HttpClient.() -> Unit) = testApplication {
-    application { lopa(Recordings(source), Items(source), TOKEN) }
+    application { lopa(Recordings(source), Items(source), Photos(source), TOKEN) }
     client.test()
   }
 

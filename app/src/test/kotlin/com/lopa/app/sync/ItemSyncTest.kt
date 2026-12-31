@@ -4,6 +4,8 @@ import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RaceDistance.FIVE_KM
 import com.lopa.app.data.RaceDistance.TEN_KM
 import com.lopa.app.data.inMemoryDatabase
+import com.lopa.app.photo.MemoryFiles
+import com.lopa.app.photo.Photos
 import com.lopa.app.progress.GoalStore
 import com.lopa.app.progress.TimeGoal
 import com.lopa.app.progress.WeekGoal
@@ -20,7 +22,7 @@ class ItemSyncTest {
   private inner class Phone {
     val database: LopaDatabase = inMemoryDatabase()
     val goals = GoalStore(database.items(), now = { now })
-    val sync = Sync(database.recordings(), database.items())
+    val sync = Sync(database.recordings(), database.items(), Photos(database.photos(), MemoryFiles()))
 
     suspend fun waiting() = database.items().unsentCount().first()
   }

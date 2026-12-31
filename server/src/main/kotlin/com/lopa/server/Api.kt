@@ -1,6 +1,7 @@
 package com.lopa.server
 
 import com.lopa.wire.WireItem
+import com.lopa.wire.WirePhoto
 import com.lopa.wire.WireRecording
 import com.lopa.wire.wireJson
 import io.ktor.http.ContentType
@@ -25,6 +26,7 @@ import io.ktor.server.routing.put
 import io.ktor.server.routing.routing
 import io.ktor.utils.io.readBuffer
 import java.io.IOException
+import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,7 +36,7 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("lopa")
 
-fun Application.lopa(recordings: Recordings, items: Items, token: String) {
+fun Application.lopa(recordings: Recordings, items: Items, photos: Photos, token: String) {
   val door = Door(token)
 
   intercept(ApplicationCallPipeline.Monitoring) {
@@ -98,6 +100,32 @@ fun Application.lopa(recordings: Recordings, items: Items, token: String) {
       call.respondText(wireJson.encodeToString(all), ContentType.Application.Json)
     }
 
+    get("/v1/photos") {
+      door.check(call)
+      val all = withContext(Dispatchers.IO) { photos.all() }
+      call.respondText(wireJson.encodeToString(all), ContentType.Application.Json)
+    }
+
+    get("/v1/photos/{id}") {
+      door.check(call)
+      val id = uuidOf(call.parameters["id"]) ?: throw Refused(HttpStatusCode.NotFound)
+      val photo =
+        withContext(Dispatchers.IO) { photos.find(id) } ?: throw Refused(HttpStatusCode.NotFound)
+      call.respondText(wireJson.encodeToString(photo), ContentType.Application.Json)
+    }
+
+    put("/v1/photos/{id}") {
+      door.check(call)
+      val photo = call.unpack<WirePhoto>()
+      val named = uuidOf(photo.id) != null && uuidOf(photo.recordingId) != null
+      val jpeg = if (photo.deletedAtMs == null) jpegOf(photo.jpeg) else null
+      if (!named || photo.id != call.parameters["id"] || (jpeg == null && photo.deletedAtMs == null)) {
+        throw Refused(HttpStatusCode.BadRequest)
+      }
+      withContext(Dispatchers.IO) { photos.save(photo, jpeg) }
+      call.respond(HttpStatusCode.NoContent)
+    }
+
     put("/v1/items/{kind}/{id}") {
       door.check(call)
       val item = call.unpack<WireItem>()
@@ -138,6 +166,16 @@ private suspend inline fun <reified T> ApplicationCall.unpack(): T {
 private fun WireItem.isNamed() = NAME.matches(kind) && NAME.matches(id)
 
 private val NAME = Regex("[A-Za-z0-9_-]{1,64}")
+
+/** Null when it is not a JPEG. */
+private fun jpegOf(text: String?): ByteArray? =
+  try {
+    Base64.getDecoder().decode(text.orEmpty()).takeIf {
+      it.size > 2 && it[0] == 0xFF.toByte() && it[1] == 0xD8.toByte()
+    }
+  } catch (_: IllegalArgumentException) {
+    null
+  }
 
 /** Only the usual way of writing one, because `UUID.fromString` also accepts "1-1-1-1-1". */
 private fun uuidOf(text: String?): UUID? =

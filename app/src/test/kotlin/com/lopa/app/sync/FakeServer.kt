@@ -1,6 +1,7 @@
 package com.lopa.app.sync
 
 import com.lopa.wire.WireItem
+import com.lopa.wire.WirePhoto
 import com.lopa.wire.WireRecording
 
 /** Answers like the real server. */
@@ -8,6 +9,9 @@ class FakeServer : SyncServer {
   val kept = mutableMapOf<String, WireRecording>()
   val sent = mutableListOf<WireRecording>()
   val items = mutableMapOf<Pair<String, String>, WireItem>()
+  val photos = mutableMapOf<String, WirePhoto>()
+  var photosSent = 0
+  var losesPhotos = false
   var problem: SyncProblem? = null
   var refuses: String? = null
   var whileSending: suspend () -> Unit = {}
@@ -43,4 +47,18 @@ class FakeServer : SyncServer {
     problem?.let { throw SyncException(it) }
     return items.values.toList()
   }
+
+  override suspend fun send(photo: WirePhoto): Sent {
+    problem?.let { throw SyncException(it) }
+    photosSent++
+    photos[photo.id] = photo
+    return Sent.SAVED
+  }
+
+  override suspend fun photos(): List<WirePhoto> {
+    problem?.let { throw SyncException(it) }
+    return photos.values.map { it.copy(jpeg = null) }
+  }
+
+  override suspend fun photo(id: String) = photos[id].takeIf { !losesPhotos }
 }

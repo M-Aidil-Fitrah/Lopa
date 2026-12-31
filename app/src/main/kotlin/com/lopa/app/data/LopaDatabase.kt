@@ -8,6 +8,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import com.lopa.app.record.toRhythmText
 import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.flow.Flow
 
@@ -21,8 +22,9 @@ import kotlinx.coroutines.flow.Flow
       EffortEntity::class,
       ItemEntity::class,
       TrackEntity::class,
+      PhotoEntity::class,
     ],
-  version = 6,
+  version = 7,
   autoMigrations =
     [
       AutoMigration(from = 1, to = 2),
@@ -30,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
       AutoMigration(from = 3, to = 4),
       AutoMigration(from = 4, to = 5),
       AutoMigration(from = 5, to = 6),
+      AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class LopaDatabase : RoomDatabase() {
@@ -40,6 +43,8 @@ abstract class LopaDatabase : RoomDatabase() {
   abstract fun items(): ItemDao
 
   abstract fun tracks(): TrackDao
+
+  abstract fun photos(): PhotoDao
 }
 
 @Dao
@@ -59,7 +64,7 @@ interface RecordingDao {
     """
     UPDATE recording
     SET distanceM = :distanceM, movingMs = :movingMs, pointCount = :pointCount,
-      longestGapMs = :longestGapMs, steps = :steps, updatedAtMs = :now
+      longestGapMs = :longestGapMs, steps = :steps, rhythm = :rhythm, updatedAtMs = :now
     WHERE id = :id
     """
   )
@@ -70,6 +75,7 @@ interface RecordingDao {
     pointCount: Int,
     longestGapMs: Long,
     steps: Int,
+    rhythm: String?,
     now: Long,
   )
 
@@ -88,6 +94,7 @@ interface RecordingDao {
       totals.pointCount,
       totals.longestGapMs,
       totals.steps,
+      totals.rhythm.toRhythmText(),
       now,
     )
   }
@@ -132,9 +139,25 @@ interface RecordingDao {
   fun recording(id: String): Flow<RecordingEntity?>
 
   @Query(
-    "UPDATE recording SET activity = :activity, name = :name, feel = :feel, updatedAtMs = $NEWER WHERE id = :id"
+    """
+    UPDATE recording
+    SET activity = :activity, name = :name, feel = :feel, shoeId = :shoeId,
+      hidesStart = :hidesStart, updatedAtMs = $NEWER
+    WHERE id = :id
+    """
   )
-  suspend fun edit(id: String, activity: ActivityType, name: String?, feel: Feel?, now: Long)
+  suspend fun edit(
+    id: String,
+    activity: ActivityType,
+    name: String?,
+    feel: Feel?,
+    shoeId: String?,
+    hidesStart: Boolean,
+    now: Long,
+  )
+
+  @Query("UPDATE recording SET shoeId = :shoeId, updatedAtMs = $NEWER WHERE id = :id")
+  suspend fun wear(id: String, shoeId: String?, now: Long)
 
   /** Keeps the row as a mark for sync, but nothing the runner wrote and no route. */
   @Transaction
@@ -144,6 +167,7 @@ interface RecordingDao {
     deleteLaps(id)
     deleteEfforts(id)
     deleteTrack(id)
+    deletePhotos(id, now)
     markDeleted(id, now)
   }
 
@@ -158,7 +182,17 @@ interface RecordingDao {
   @Query("DELETE FROM track WHERE recordingId = :id") suspend fun deleteTrack(id: String)
 
   @Query(
-    "UPDATE recording SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL, workout = NULL WHERE id = :id"
+    "UPDATE photo SET deletedAtMs = :now, sent = 0 WHERE recordingId = :id AND deletedAtMs IS NULL"
+  )
+  suspend fun deletePhotos(id: String, now: Long)
+
+  @Query(
+    """
+    UPDATE recording
+    SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL, workout = NULL,
+      shoeId = NULL, rhythm = NULL
+    WHERE id = :id
+    """
   )
   suspend fun markDeleted(id: String, now: Long)
 

@@ -48,7 +48,23 @@ data class RecordingEntity(
   @ColumnInfo(defaultValue = "0") val effortsVersion: Int = 0,
   /** What was planned, as JSON. Null for a plain run or walk. */
   val workout: String? = null,
+  val shoeId: String? = null,
+  /** Leaves the first 200 metres out of everything that is shared. */
+  @ColumnInfo(defaultValue = "1") val hidesStart: Boolean = true,
+  /** The steps of every minute of moving, like "112,118". Older recordings do not know them. */
+  val rhythm: String? = null,
 )
+
+/** What the runner can change about a finished recording. */
+data class Edits(
+  val activity: ActivityType,
+  val name: String?,
+  val feel: Feel?,
+  val shoeId: String? = null,
+  val hidesStart: Boolean = true,
+)
+
+fun RecordingEntity.edits() = Edits(activity, name, feel, shoeId, hidesStart)
 
 /** A raw GPS point. [segment] goes up after every pause, so routes do not join across it. */
 @Entity(
@@ -154,6 +170,8 @@ data class Checkpoint(
   val steps: Int = 0,
   val splits: List<Split> = emptyList(),
   val laps: List<Lap> = emptyList(),
+  /** The steps of every minute of moving. */
+  val rhythm: List<Int> = emptyList(),
 )
 
 /** Moving time and steps spent on one full kilometre. Older ones do not know their steps. */
@@ -166,4 +184,14 @@ data class Lap(val kind: LapKind, val distanceM: Double, val movingMs: Long)
 fun RecordingEntity.checkpoint(
   splits: List<Split> = emptyList(),
   laps: List<Lap> = emptyList(),
-) = Checkpoint(distanceM, movingMs, pointCount, longestGapMs, steps, splits, laps)
+) =
+  Checkpoint(
+    distanceM,
+    movingMs,
+    pointCount,
+    longestGapMs,
+    steps,
+    splits,
+    laps,
+    rhythm?.split(',')?.mapNotNull { it.toIntOrNull() }.orEmpty(),
+  )

@@ -76,6 +76,27 @@ class WalkDayTest {
     assertEquals(0, walkDay(emptyMap()).streak)
   }
 
+  private fun streakOf(vararg reached: Int): Streak? {
+    val days = (0..80).associate { today.minusDays(it.toLong()) to counted(9 to if (it in reached) 8_000 else 100) }
+    return streakOn(today, days, emptyList(), 8_000, zone)
+  }
+
+  @Test
+  fun aStreakKnowsSinceWhenItIsTheLongest() {
+    val five = (0..4).toList()
+    assertEquals(Streak(5, null, 5), streakOf(*five.toIntArray()))
+    // Seven days that ended 40 days ago, on the 20th of November.
+    val seven = (40..46).toList()
+    assertEquals(Streak(5, LocalDate.of(2026, 11, 20), 7), streakOf(*(five + seven).toIntArray()))
+    // Three days between do not make it shorter.
+    assertEquals(Streak(5, LocalDate.of(2026, 11, 20), 7), streakOf(*(five + (10..12) + seven).toIntArray()))
+  }
+
+  @Test
+  fun aDayUnderTheGoalHasNoStreak() {
+    assertNull(streakOf(1, 2, 3))
+  }
+
   @Test
   fun aDayIsMeasuredByTheGoalItHad() {
     val easy = counted(12 to 5_000, goal = 5_000)

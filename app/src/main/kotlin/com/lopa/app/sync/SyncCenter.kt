@@ -2,6 +2,7 @@ package com.lopa.app.sync
 
 import com.lopa.app.data.ItemDao
 import com.lopa.app.data.RecordingDao
+import com.lopa.app.photo.Photos
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,6 +33,7 @@ data class SyncWork(
 class SyncCenter(
   recordings: RecordingDao,
   items: ItemDao,
+  photos: Photos,
   private val account: SyncAccount,
   /** Asks the phone to call [send] once there is internet, also when the app is closed. */
   private val schedule: () -> Unit,
@@ -40,13 +42,14 @@ class SyncCenter(
   },
   private val now: () -> Long = System::currentTimeMillis,
 ) {
-  private val sync = Sync(recordings, items)
+  private val sync = Sync(recordings, items, photos)
   private val oneAtATime = Mutex()
 
   val status: StateFlow<SyncStatus> = account.status
 
-  /** How many recordings, goals and other things still have to be sent. */
-  val waiting: Flow<Int> = combine(recordings.unsentCount(), items.unsentCount(), Int::plus)
+  /** How many recordings, goals, photos and other things still have to be sent. */
+  val waiting: Flow<Int> =
+    combine(recordings.unsentCount(), items.unsentCount(), photos.unsentCount) { a, b, c -> a + b + c }
 
   private val current = MutableStateFlow(SyncWork())
   val work: StateFlow<SyncWork> = current.asStateFlow()
