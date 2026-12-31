@@ -20,14 +20,16 @@ import kotlinx.coroutines.flow.Flow
       LapEntity::class,
       EffortEntity::class,
       ItemEntity::class,
+      TrackEntity::class,
     ],
-  version = 5,
+  version = 6,
   autoMigrations =
     [
       AutoMigration(from = 1, to = 2),
       AutoMigration(from = 2, to = 3),
       AutoMigration(from = 3, to = 4),
       AutoMigration(from = 4, to = 5),
+      AutoMigration(from = 5, to = 6),
     ],
 )
 abstract class LopaDatabase : RoomDatabase() {
@@ -36,6 +38,8 @@ abstract class LopaDatabase : RoomDatabase() {
   abstract fun efforts(): EffortDao
 
   abstract fun items(): ItemDao
+
+  abstract fun tracks(): TrackDao
 }
 
 @Dao
@@ -139,6 +143,7 @@ interface RecordingDao {
     deleteSplits(id)
     deleteLaps(id)
     deleteEfforts(id)
+    deleteTrack(id)
     markDeleted(id, now)
   }
 
@@ -149,6 +154,8 @@ interface RecordingDao {
   @Query("DELETE FROM lap WHERE recordingId = :id") suspend fun deleteLaps(id: String)
 
   @Query("DELETE FROM effort WHERE recordingId = :id") suspend fun deleteEfforts(id: String)
+
+  @Query("DELETE FROM track WHERE recordingId = :id") suspend fun deleteTrack(id: String)
 
   @Query(
     "UPDATE recording SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL, workout = NULL WHERE id = :id"

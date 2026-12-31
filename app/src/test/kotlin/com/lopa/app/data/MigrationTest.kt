@@ -133,6 +133,23 @@ class MigrationTest {
     db.close()
   }
 
+  /** Tracks are new in version six, and are made for every recording that is already there. */
+  @Test
+  fun recordingsFromVersionFiveGetATrack() = runBlocking {
+    val file = File(folder.root, "lopa.db")
+    val old = BundledSQLiteDriver().open(file.path)
+    createStatements(version = 5).forEach { old.execSQL(it) }
+    old.execSQL(
+      "INSERT INTO recording VALUES ('old', 'RUN', 1000, 9000, 1200.0, 700000, 0, 900, 1500, 2000, NULL, NULL, NULL, NULL, 0, NULL)"
+    )
+    old.execSQL("PRAGMA user_version = 5")
+    old.close()
+
+    val db = open(file)
+    assertEquals(listOf("old"), db.tracks().waiting(1).first())
+    db.close()
+  }
+
   private fun open(file: File): LopaDatabase {
     val context =
       object : ContextWrapper(null) {

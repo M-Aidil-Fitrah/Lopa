@@ -1,8 +1,12 @@
 package com.lopa.app.data
 
+import com.lopa.app.route.Replay
 import com.lopa.app.route.RoutePoint
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * Everything the app keeps on the phone. Every change stamps updatedAtMs, which tells sync what to
@@ -50,6 +54,12 @@ class RecordingStore(
 
   suspend fun laps(id: String): List<Lap> =
     dao.laps(id).map { Lap(it.kind, it.distanceM, it.movingMs) }
+
+  /** Null when there is no route to run again. */
+  suspend fun replay(recording: RecordingEntity): Replay? =
+    withContext(Dispatchers.Default) {
+      Replay(dao.points(recording.id), recording.distanceM, recording.movingMs)
+    }
 
   /** The way as recorded, oldest spot first. */
   suspend fun route(id: String): List<RoutePoint> = dao.route(id)

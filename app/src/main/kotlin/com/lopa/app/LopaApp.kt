@@ -1,6 +1,7 @@
 package com.lopa.app
 
 import android.app.Application
+import androidx.compose.foundation.lazy.items
 import androidx.room.Room
 import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RecordingStore
@@ -11,6 +12,10 @@ import com.lopa.app.record.MotionSource
 import com.lopa.app.record.RecordingSession
 import com.lopa.app.record.RunStatus
 import com.lopa.app.record.StepSource
+import com.lopa.app.route.Roads
+import com.lopa.app.route.RouteStore
+import com.lopa.app.route.TileFiles
+import com.lopa.app.route.Tracks
 import com.lopa.app.settings.Settings
 import com.lopa.app.steps.DailySteps
 import com.lopa.app.steps.DayStepSource
@@ -21,6 +26,7 @@ import com.lopa.app.sync.SyncAccount
 import com.lopa.app.sync.SyncCenter
 import com.lopa.app.sync.SyncWorker
 import com.lopa.app.training.PlanStore
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -34,6 +40,9 @@ class LopaApp : Application() {
   }
   val store by lazy { RecordingStore(database.recordings(), onChange = { sync.changed() }) }
   val efforts by lazy { Efforts(database.efforts(), database.recordings()) }
+  val tracks by lazy { Tracks(database.tracks(), database.recordings()) }
+  val routes by lazy { RouteStore(database.items(), onChange = { sync.changed() }) }
+  val roads by lazy { Roads(TileFiles(File(cacheDir, "roads"))) }
   val goals by lazy { GoalStore(database.items(), onChange = { sync.changed() }) }
   val plans by lazy { PlanStore(database.items(), onChange = { sync.changed() }) }
   val sync by lazy {
@@ -62,6 +71,7 @@ class LopaApp : Application() {
   override fun onCreate() {
     super.onCreate()
     scope.launch { efforts.keepUp() }
+    scope.launch { tracks.keepUp() }
     scope.launch(Dispatchers.Default) {
       if (dailySteps.source.isAvailable) StepWorker.schedule(this@LopaApp)
     }
