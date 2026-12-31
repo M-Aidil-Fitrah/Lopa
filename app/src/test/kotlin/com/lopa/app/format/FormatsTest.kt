@@ -73,4 +73,17 @@ class FormatsTest {
     assertEquals(116, stepsPerMinute(2_140, ms = 1_104_000))
     assertNull(stepsPerMinute(12, ms = 9_000))
   }
+
+  @Test
+  fun aWholeKilometreHasNoDecimals() {
+    assertEquals("20", formatRoundKm(20_000.0))
+    assertEquals("7,5", formatRoundKm(7_500.0))
+    assertEquals("21,1", formatRoundKm(21_097.5))
+  }
+
+  @Test
+  fun hoursAndMinutesHaveNoSeconds() {
+    assertEquals("1:12", formatHours(4_350_000))
+    assertEquals("0:05", formatHours(300_000))
+  }
 }

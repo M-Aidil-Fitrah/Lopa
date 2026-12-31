@@ -17,6 +17,15 @@ fun formatShortKm(meters: Double): String {
   return "${tenths / 10},${tenths % 10}"
 }
 
+/** "20", or "7,5" when it is no whole kilometre. */
+fun formatRoundKm(meters: Double): String {
+  val tenths = (meters / 100).roundToInt()
+  return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10},${tenths % 10}"
+}
+
+/** "1:12" for an hour and twelve minutes. */
+fun formatHours(ms: Long): String = "${ms / 3_600_000}:${twoDigits(ms / 60_000 % 60)}"
+
 fun formatDuration(ms: Long): String {
   val totalSeconds = ms / 1000
   val hours = totalSeconds / 3600

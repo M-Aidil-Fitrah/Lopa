@@ -60,6 +60,34 @@ fun formatWeek(monday: LocalDate, today: LocalDate): String {
 
 fun formatDay(date: LocalDate): String = dayFullMonth.format(date)
 
+/** "awal Oktober" */
+fun formatPartOfMonth(date: LocalDate, today: LocalDate): String {
+  val part =
+    when (date.dayOfMonth) {
+      in 1..10 -> "awal"
+      in 11..20 -> "pertengahan"
+      else -> "akhir"
+    }
+  val month = formatMonth(date)
+  return if (date.year == today.year) "$part $month" else "$part $month ${date.year}"
+}
+
+/** "12 Desember" */
+fun formatRecordDate(ms: Long, today: LocalDate, zone: ZoneId, todayWord: String): String {
+  val date = at(ms, zone).toLocalDate()
+  return when {
+    date == today -> todayWord
+    date.year == today.year -> dayFullMonth.format(date)
+    else -> dayMonthYear.format(date)
+  }
+}
+
+/** "9 Nov" */
+fun formatShortDay(date: LocalDate): String = dayMonth.format(date)
+
+/** "Nov" */
+fun formatShortMonth(date: LocalDate): String = shortMonth.format(date)
+
 fun formatMonth(date: LocalDate): String = date.month.getDisplayName(TextStyle.FULL_STANDALONE, indonesian)
 
 /** "Sen" to "Min" */
@@ -79,5 +107,6 @@ private val fullDateWithYear = pattern("EEEE d MMMM yyyy, HH.mm")
 private val shortDate = pattern("EEE d MMM, HH.mm")
 private val shortDateWithYear = pattern("EEE d MMM yyyy, HH.mm")
 private val dayFullMonth = pattern("d MMMM")
+private val shortMonth = pattern("LLL")
 private val dayMonth = pattern("d MMM")
 private val dayMonthYear = pattern("d MMM yyyy")

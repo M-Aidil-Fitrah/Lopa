@@ -58,6 +58,21 @@ class DatesTest {
   }
 
   @Test
+  fun aDateFurtherBackIsNamedByItsPartOfTheMonth() {
+    assertEquals("awal Oktober", formatPartOfMonth(LocalDate.of(2026, 10, 10), today))
+    assertEquals("pertengahan Oktober", formatPartOfMonth(LocalDate.of(2026, 10, 11), today))
+    assertEquals("akhir Oktober", formatPartOfMonth(LocalDate.of(2026, 10, 21), today))
+    assertEquals("akhir Desember 2025", formatPartOfMonth(LocalDate.of(2025, 12, 31), today))
+  }
+
+  @Test
+  fun theDateOfARecordHasTheYearOnlyWhenItDiffers() {
+    assertEquals("hari ini", formatRecordDate(ms("2026-12-30T05:24"), today, zone, "hari ini"))
+    assertEquals("12 Desember", formatRecordDate(ms("2026-12-12T05:24"), today, zone, "hari ini"))
+    assertEquals("12 Des 2025", formatRecordDate(ms("2025-12-12T05:24"), today, zone, "hari ini"))
+  }
+
+  @Test
   fun weekStartsOnMonday() {
     assertEquals(LocalDate.of(2026, 12, 28), today.monday())
     assertEquals(LocalDate.of(2026, 12, 28), LocalDate.of(2026, 12, 28).monday())
