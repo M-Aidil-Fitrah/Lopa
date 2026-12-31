@@ -31,7 +31,8 @@ android {
     }
     release {
       signingConfig = signingConfigs.getByName("debug")
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }
@@ -57,6 +58,9 @@ android {
     shaders = false
   }
 
+  // The texts are Indonesian. English is for what the libraries say.
+  androidResources { localeFilters += listOf("in", "en") }
+
   packaging {
     resources {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -67,6 +71,9 @@ android {
 kotlin {
   jvmToolchain(21)
 }
+
+// Only of use when names are shortened, and they are not.
+composeCompiler { includeComposeMappingFile = false }
 
 // What the phone and the server say to each other, compiled into both.
 android.sourceSets["main"].kotlin.directories += "$rootDir/server/wire"
