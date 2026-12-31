@@ -32,7 +32,6 @@ fun MapCredit(modifier: Modifier = Modifier) {
     stringResource(R.string.map_credit),
     modifier,
     color = Palette.textSecond,
-    maxLines = 1,
     style = MaterialTheme.typography.labelSmall,
   )
 }

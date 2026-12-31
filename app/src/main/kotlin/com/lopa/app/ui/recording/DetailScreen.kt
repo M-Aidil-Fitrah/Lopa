@@ -1,5 +1,8 @@
 package com.lopa.app.ui.recording
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,11 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -45,6 +50,7 @@ import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Effort
 import com.lopa.app.data.Lap
+import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.data.Split
@@ -58,7 +64,9 @@ import com.lopa.app.history.PaceBar
 import com.lopa.app.history.SHORTEST_BAR
 import com.lopa.app.history.paceBars
 import com.lopa.app.progress.recordsOf
+import com.lopa.app.route.Moment
 import com.lopa.app.route.Padding
+import com.lopa.app.route.Replay
 import com.lopa.app.route.RoutePoint
 import com.lopa.app.training.Chase
 import com.lopa.app.training.StepGoal
@@ -67,9 +75,12 @@ import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.map.MapCredit
 import com.lopa.app.ui.map.RoutePicture
 import com.lopa.app.ui.parts.Figure
+import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.RoundButton
 import com.lopa.app.ui.parts.TopShade
 import com.lopa.app.ui.parts.behindGlass
+import com.lopa.app.ui.parts.glass
+import com.lopa.app.ui.parts.pressable
 import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.record.resultOf
 import com.lopa.app.ui.theme.LopaTheme
@@ -80,6 +91,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 @Composable
@@ -90,6 +106,7 @@ fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
     val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
     val splits by produceState<List<Split>?>(null, id) { value = app.store.splits(id) }
     val laps by produceState(emptyList<Lap>(), id) { value = app.store.laps(id) }
+    val replay by produceState<Replay?>(null, recording.distanceM) { value = app.store.replay(recording) }
     DetailScreen(
       recording,
       splits?.let { paceBars(it, recording.distanceM, recording.movingMs) }.orEmpty(),
@@ -97,6 +114,7 @@ fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
       efforts,
       laps,
       splits.orEmpty(),
+      replay,
       onBack = onBack,
       onEdit = onEdit,
       onDelete = { scope.launch { app.store.delete(id) } },
@@ -112,11 +130,13 @@ private fun DetailScreen(
   efforts: List<Effort> = emptyList(),
   laps: List<Lap> = emptyList(),
   splits: List<Split> = emptyList(),
+  replay: Replay? = null,
   onBack: () -> Unit = {},
   onEdit: () -> Unit = {},
   onDelete: () -> Unit = {},
 ) {
   var confirming by rememberSaveable { mutableStateOf(false) }
+  val again = rememberReplaying(replay)
   val name = nameOf(recording)
   val glass = rememberGlassSource()
   val scroll = rememberScrollState()
@@ -128,7 +148,7 @@ private fun DetailScreen(
         .verticalScroll(scroll)
         .navigationBarsPadding()
     ) {
-      Way(recording, route)
+      Way(recording, route, again)
       Column(
         Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
         Arrangement.spacedBy(20.dp),
@@ -141,7 +161,11 @@ private fun DetailScreen(
             style = MaterialTheme.typography.bodyLarge,
           )
         }
-        Totals(recording)
+        val moment = again.moment
+        Totals(
+          if (moment == null) recording
+          else recording.copy(distanceM = moment.distanceM, movingMs = moment.movingMs)
+        )
         recordsOf(efforts, recording.id).firstOrNull()?.let { RecordCard(it) }
         if (laps.isNotEmpty()) LapsCard(laps)
         if (bars.any { it.km != null }) PaceChart(bars, recording.activity)
@@ -177,9 +201,68 @@ private fun DetailScreen(
   }
 }
 
+/** Runs the recording again in a few seconds. */
+@Stable
+private class Replaying(private val replay: Replay?, private val scope: CoroutineScope) {
+  private val share = Animatable(0f)
+  private var running by mutableStateOf<Job?>(null)
+
+  val isPossible = replay != null
+  val isOn: Boolean
+    get() = running != null
+
+  /** Null while nothing is replayed. */
+  val moment: Moment?
+    get() = if (isOn) replay?.at(share.value) else null
+
+  fun toggle() {
+    val before = running
+    running =
+      if (before != null) {
+        before.cancel()
+        null
+      } else {
+        scope.launch {
+          share.snapTo(0f)
+          share.animateTo(1f, tween(REPLAY_MS, easing = LinearEasing))
+          delay(700)
+          running = null
+        }
+      }
+  }
+}
+
+private const val REPLAY_MS = 12_000
+
+@Composable
+private fun rememberReplaying(replay: Replay?): Replaying {
+  val scope = rememberCoroutineScope()
+  return remember(replay) { Replaying(replay, scope) }
+}
+
+@Composable
+private fun ReplayButton(again: Replaying, modifier: Modifier) {
+  Row(
+    modifier
+      .glass(null, 24.dp)
+      .pressable(onClick = again::toggle, shape = CircleShape)
+      .heightIn(min = 48.dp)
+      .padding(horizontal = 16.dp),
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically,
+  ) {
+    LopaIcon(if (again.isOn) R.drawable.ic_close else R.drawable.ic_play, 20.dp)
+    Text(
+      stringResource(if (again.isOn) R.string.stop_replay else R.string.replay),
+      color = Palette.text,
+      style = MaterialTheme.typography.titleMedium,
+    )
+  }
+}
+
 /** The route on the map, fading into the page. Without a route there is only room for the buttons. */
 @Composable
-private fun Way(recording: RecordingEntity, route: List<RoutePoint>?) {
+private fun Way(recording: RecordingEntity, route: List<RoutePoint>?, again: Replaying) {
   if (route != null && route.isEmpty()) {
     Spacer(Modifier.statusBarsPadding().height(72.dp))
     return
@@ -189,7 +272,8 @@ private fun Way(recording: RecordingEntity, route: List<RoutePoint>?) {
       route.orEmpty(),
       recording.activity,
       Modifier.fillMaxSize(),
-      Padding(top = 112f, side = 48f, bottom = 84f),
+      Padding(top = 112f, side = 48f, bottom = 100f),
+      again::moment,
     )
     Spacer(
       Modifier.fillMaxSize()
@@ -202,7 +286,14 @@ private fun Way(recording: RecordingEntity, route: List<RoutePoint>?) {
           )
         )
     )
-    MapCredit(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 40.dp))
+    Row(
+      Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+      Arrangement.spacedBy(12.dp),
+      Alignment.CenterVertically,
+    ) {
+      MapCredit(Modifier.weight(1f))
+      if (again.isPossible) ReplayButton(again, Modifier)
+    }
   }
 }
 
@@ -371,7 +462,7 @@ private fun DetailPreview() = LopaTheme {
       Effort("1", RaceDistance.FIVE_KM, 1_560_000, 2),
     )
   val run = previewRun.copy(endedAtMs = previewRun.startedAtMs + previewRun.movingMs + 87_000)
-  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts, previewLaps, splits)
+  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts, previewLaps, splits, previewReplay)
 }
 
 @Preview(name = "detail jalan", widthDp = 412, heightDp = 915)
@@ -399,3 +490,12 @@ internal val previewRoute =
       106.8022 + .0046 * wobble * kotlin.math.sin(angle),
     )
   }
+
+private val previewReplay =
+  Replay(
+    previewRoute.mapIndexed { i, it ->
+      PointEntity(0, "0", 0, i * 14_000L, i * 14_000L, it.lat, it.lon, null, 4f, null)
+    },
+    8_460.0,
+    2_552_000,
+  )

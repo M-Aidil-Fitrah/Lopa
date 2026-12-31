@@ -13,7 +13,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -33,6 +32,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.lopa.app.data.ActivityType
 import com.lopa.app.route.MapFrame
+import com.lopa.app.route.Moment
 import com.lopa.app.route.Padding
 import com.lopa.app.route.RoutePoint
 import com.lopa.app.route.frameOf
@@ -41,18 +41,23 @@ import com.lopa.app.ui.kilo.drawMarker
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
 import kotlin.coroutines.resume
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.snapshotter.MapSnapshotter
 
-/** A still map with the whole route on it, and Kilo where it ended. */
+/**
+ * A still map with the whole route on it, and Kilo where it ended. While [replay] gives a moment,
+ * Kilo is there, and only the route until then has its colours.
+ */
 @Composable
 fun RoutePicture(
   route: List<RoutePoint>,
   activity: ActivityType,
   modifier: Modifier = Modifier,
   padding: Padding = Padding(top = 32f, side = 32f, bottom = 32f),
+  replay: () -> Moment? = { null },
 ) {
   BoxWithConstraints(modifier.background(Palette.mapLand)) {
     if (route.isEmpty() || maxWidth < 1.dp || maxHeight < 1.dp) return@BoxWithConstraints
@@ -66,20 +71,25 @@ fun RoutePicture(
     Spacer(
       Modifier.fillMaxSize().drawWithCache {
         val lines = routeLines(route, frame, size.width, size.height, activity)
-        val end = route.last().let { frame.place(it.lat, it.lon) }
         onDrawBehind {
+          val moment = replay()
+          val end = (moment?.spot ?: route.last()).let { frame.place(it.lat, it.lon) }
+          val kilo = Offset(end.x * size.width / frame.width, end.y * size.height / frame.height)
           if (map != null) {
             drawImage(
               map.asImageBitmap(),
               dstSize = IntSize(size.width.toInt(), size.height.toInt()),
             )
           }
-          lines.forEach { it.draw(this, 7.dp.toPx()) }
+          val wide = 7.dp.toPx()
+          if (moment == null) {
+            lines.forEach { it.draw(this, wide) }
+          } else {
+            lines.forEach { it.draw(this, wide, NOT_YET) }
+            lines.forEach { it.drawUntil(this, wide, moment.after, kilo) }
+          }
           val side = 48.dp.toPx()
-          translate(
-            end.x * size.width / frame.width - side / 2,
-            end.y * size.height / frame.height - side / 2,
-          ) {
+          translate(kilo.x - side / 2, kilo.y - side / 2) {
             drawMarker(side, activity.color)
           }
         }
@@ -105,14 +115,29 @@ fun RouteShape(route: List<RoutePoint>, activity: ActivityType, size: Dp) {
   )
 }
 
-private class RouteLine(val path: Path, val color: Color) {
-  fun draw(scope: DrawScope, width: Float) =
-    scope.drawPath(
-      path,
-      color,
-      style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round),
-    )
+/** A piece of the route through [spots], of which the first one is number [from] of the route. */
+private class RouteLine(val spots: List<Offset>, val from: Int, val color: Color) {
+  private val path = pathOf(spots)
+
+  fun draw(scope: DrawScope, width: Float, alpha: Float = 1f) = scope.line(path, width, alpha)
+
+  /** Only as far as point number [last], and from there to [tip]. */
+  fun drawUntil(scope: DrawScope, width: Float, last: Int, tip: Offset) {
+    if (last < from) return
+    if (last >= from + spots.lastIndex) scope.line(path, width, 1f)
+    else scope.line(pathOf(spots.take(last - from + 1) + tip), width, 1f)
+  }
+
+  private fun DrawScope.line(path: Path, width: Float, alpha: Float) =
+    drawPath(path, color, alpha, Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
+
+private fun pathOf(spots: List<Offset>) =
+  Path().apply {
+    spots.forEachIndexed { i, spot -> if (i == 0) moveTo(spot.x, spot.y) else lineTo(spot.x, spot.y) }
+  }
+
+private const val NOT_YET = .28f
 
 /** The route in short pieces that glow up from the start to the end. */
 private fun routeLines(
@@ -133,10 +158,8 @@ private fun routeLines(
       }
     val pieces =
       (0 until spots.size step piece).map { from ->
-        val path = Path()
-        path.moveTo(spots[from].x, spots[from].y)
-        for (i in from + 1..minOf(from + piece, spots.lastIndex)) path.lineTo(spots[i].x, spots[i].y)
-        RouteLine(path, glow(activity, (drawn + from).toFloat() / route.size))
+        val part = spots.subList(from, minOf(from + piece, spots.lastIndex) + 1)
+        RouteLine(part, drawn + from, glow(activity, (drawn + from).toFloat() / route.size))
       }
     drawn += spots.size
     pieces
@@ -145,7 +168,8 @@ private fun routeLines(
 
 private const val PIECES = 40
 
-private fun glow(activity: ActivityType, progress: Float): Color {
+/** From dull to bright, for how far along or how often. */
+internal fun glow(activity: ActivityType, progress: Float): Color {
   val colors =
     if (activity == ActivityType.RUN) listOf(Palette.slow, Palette.red, Palette.run, Palette.amber)
     else listOf(lerp(Palette.mapLand, Palette.walk, .55f), Palette.walk)
