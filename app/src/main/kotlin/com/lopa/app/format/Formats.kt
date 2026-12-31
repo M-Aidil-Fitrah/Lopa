@@ -51,6 +51,14 @@ fun stepsPerMinute(steps: Int, ms: Long): Int? =
 /** "4.290" */
 fun formatCount(count: Int): String = String.format(Locale.forLanguageTag("id"), "%,d", count)
 
+/** "38 MB" */
+fun formatSize(bytes: Long): String =
+  when {
+    bytes < 1_000_000 -> "${(bytes + 999) / 1_000} KB"
+    bytes < 1_000_000_000 -> "${(bytes / 1e6).roundToInt()} MB"
+    else -> String.format(Locale.forLanguageTag("id"), "%.1f GB", bytes / 1e9)
+  }
+
 /** Null when the runner kept the usual name, so that name can still follow the kind of activity. */
 fun nameToSave(typed: String?, usual: String): String? =
   typed?.trim()?.takeIf { it.isNotEmpty() && it != usual }

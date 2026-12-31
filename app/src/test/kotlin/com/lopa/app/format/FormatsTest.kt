@@ -94,4 +94,14 @@ class FormatsTest {
     assertEquals("226", formatWholeKm(226_300.0))
     assertEquals("1.204", formatWholeKm(1_204_000.0))
   }
+
+  @Test
+  fun sizes() {
+    assertEquals("0 KB", formatSize(0))
+    assertEquals("1 KB", formatSize(12))
+    assertEquals("641 KB", formatSize(640_100))
+    assertEquals("1 MB", formatSize(1_000_000))
+    assertEquals("38 MB", formatSize(37_600_000))
+    assertEquals("1,2 GB", formatSize(1_240_000_000))
+  }
 }

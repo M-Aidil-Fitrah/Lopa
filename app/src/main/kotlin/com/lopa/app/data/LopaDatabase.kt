@@ -214,6 +214,12 @@ interface RecordingDao {
 
   @Query("SELECT id, updatedAtMs, deletedAtMs FROM recording") suspend fun versions(): List<Version>
 
+  @Query("SELECT id, updatedAtMs, deletedAtMs FROM recording WHERE endedAtMs IS NOT NULL")
+  suspend fun finishedVersions(): List<Version>
+
+  @Query("SELECT COUNT(*) FROM recording WHERE endedAtMs IS NOT NULL AND updatedAtMs >= :sinceMs")
+  fun changedSince(sinceMs: Long): Flow<Int>
+
   /** Finished recordings that have a moment in common with this time, also deleted ones. */
   @Query(
     "SELECT startedAtMs, endedAtMs, deletedAtMs FROM recording WHERE startedAtMs < :until AND endedAtMs > :from"

@@ -5,6 +5,8 @@ import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingEntity
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Writes a recording as GPX 1.1, which other running apps can read. */
@@ -46,7 +48,13 @@ private fun String.escaped() = buildString {
 }
 
 /** Like "2026-12-30-lari-pagi", which every phone and computer takes as the name of a file. */
-fun fileName(date: LocalDate, name: String): String {
+fun fileName(date: LocalDate, name: String): String = fileName("$date", name)
+
+/** Like "2026-12-30-0524-lari-pagi". */
+fun fileName(at: LocalDateTime, name: String): String =
+  fileName(at.format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm", Locale.ROOT)), name)
+
+private fun fileName(start: String, name: String): String {
   val words = Regex("[\\p{L}\\p{N}]+").findAll(name.lowercase()).map { it.value }
-  return (sequenceOf("$date") + words).joinToString("-").take(80)
+  return (sequenceOf(start) + words).joinToString("-").take(80)
 }
