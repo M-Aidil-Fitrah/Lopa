@@ -13,6 +13,7 @@ import androidx.navigation3.ui.NavDisplay
 import com.lopa.app.record.RunStatus
 import com.lopa.app.ui.MainRoute
 import com.lopa.app.ui.progress.GoalRoute
+import com.lopa.app.ui.purpose.PurposeRoute
 import com.lopa.app.ui.record.RecordRoute
 import com.lopa.app.ui.recording.DetailRoute
 import com.lopa.app.ui.recording.EditRoute
@@ -25,7 +26,13 @@ fun MainNavigation() {
   val app = LocalContext.current.applicationContext as LopaApp
   val run by app.session.state.collectAsStateWithLifecycle()
   val running = run.status != RunStatus.IDLE
-  val first = remember { if (running) arrayOf(Main, Record) else arrayOf<NavKey>(Main) }
+  val first = remember {
+    when {
+      running -> arrayOf(Main, Record)
+      app.settings.isNew() -> arrayOf<NavKey>(ChoosePurpose)
+      else -> arrayOf<NavKey>(Main)
+    }
+  }
   val screens = rememberNavBackStack(*first)
   LaunchedEffect(running) { if (running) screens.showRecording() }
 
@@ -51,6 +58,9 @@ fun MainNavigation() {
             onWeekGoal = { screens.open(key, EditWeekGoal) },
           )
         }
+        entry<ChoosePurpose> { key ->
+          PurposeRoute(onDone = { if (screens.size > 1) screens.close(key) else screens.replace(key, Main) })
+        }
         entry<EditTimeGoal> { key ->
           GoalRoute(key.distance, weekly = false, onClose = { screens.close(key) })
         }
@@ -73,6 +83,7 @@ fun MainNavigation() {
         entry<EditRecording> { key -> EditRoute(key.id, onBack = { screens.close(key) }) }
         entry<Preferences> { key ->
           SettingsRoute(
+            onPurpose = { screens.open(key, ChoosePurpose) },
             onSync = { screens.open(key, SyncPreferences) },
             onBack = { screens.close(key) },
           )

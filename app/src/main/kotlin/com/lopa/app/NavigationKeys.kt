@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 /** The tabs. */
 @Serializable data object Main : NavKey
 
+/** What someone wants from Lopa. */
+@Serializable data object ChoosePurpose : NavKey
+
 @Serializable data object Record : NavKey
 
 @Serializable data class SaveRecording(val id: String) : NavKey

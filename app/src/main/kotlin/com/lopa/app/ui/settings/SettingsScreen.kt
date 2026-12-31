@@ -48,11 +48,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.data.Split
+import com.lopa.app.settings.Purpose
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.parts.BigButton
 import com.lopa.app.ui.parts.ScreenTitle
 import com.lopa.app.ui.parts.pressable
+import com.lopa.app.ui.purpose.label
 import com.lopa.app.ui.record.isXiaomi
 import com.lopa.app.ui.record.openXiaomiAutostart
 import com.lopa.app.ui.record.openXiaomiBattery
@@ -63,7 +65,7 @@ import com.lopa.app.voice.VoiceState
 import com.lopa.app.voice.splitSentence
 
 @Composable
-fun SettingsRoute(onSync: () -> Unit, onBack: () -> Unit) {
+fun SettingsRoute(onPurpose: () -> Unit, onSync: () -> Unit, onBack: () -> Unit) {
   val context = LocalContext.current
   val app = context.applicationContext as LopaApp
   val settings = app.settings
@@ -80,6 +82,7 @@ fun SettingsRoute(onSync: () -> Unit, onBack: () -> Unit) {
   val voice by settings.voice.on.collectAsStateWithLifecycle()
   val voiceState = speaker?.state?.collectAsStateWithLifecycle()?.value ?: VoiceState.LOADING
   val keepScreenOn by settings.keepScreenOn.on.collectAsStateWithLifecycle()
+  val purpose by settings.purpose.collectAsStateWithLifecycle()
   val sync by app.sync.status.collectAsStateWithLifecycle()
   val waiting by app.sync.waiting.collectAsStateWithLifecycle(0)
   SettingsScreen(
@@ -88,6 +91,7 @@ fun SettingsRoute(onSync: () -> Unit, onBack: () -> Unit) {
     keepScreenOn = keepScreenOn,
     voiceState = voiceState,
     xiaomi = isXiaomi(),
+    purpose = purpose,
     syncDetail =
       if (sync.address == null) stringResource(R.string.sync_detail) else syncTitle(waiting),
     onAutoPause = settings.autoPause::set,
@@ -97,6 +101,7 @@ fun SettingsRoute(onSync: () -> Unit, onBack: () -> Unit) {
     onInstallVoice = context::installVoice,
     onAutostart = context::openXiaomiAutostart,
     onBattery = context::openXiaomiBattery,
+    onPurpose = onPurpose,
     onSync = onSync,
     onBack = onBack,
   )
@@ -110,6 +115,7 @@ private fun SettingsScreen(
   voiceState: VoiceState,
   xiaomi: Boolean,
   syncDetail: String,
+  purpose: Purpose? = null,
   onAutoPause: (Boolean) -> Unit = {},
   onVoice: (Boolean) -> Unit = {},
   onKeepScreenOn: (Boolean) -> Unit = {},
@@ -117,6 +123,7 @@ private fun SettingsScreen(
   onInstallVoice: () -> Unit = {},
   onAutostart: () -> Unit = {},
   onBattery: () -> Unit = {},
+  onPurpose: () -> Unit = {},
   onSync: () -> Unit = {},
   onBack: () -> Unit = {},
 ) {
@@ -155,6 +162,14 @@ private fun SettingsScreen(
           stringResource(R.string.keep_screen_on_detail),
           keepScreenOn,
           onKeepScreenOn,
+        )
+      }
+      Group(stringResource(R.string.on_opening)) {
+        Open(
+          R.drawable.ic_flag,
+          stringResource(R.string.purpose),
+          stringResource(purpose?.label ?: R.string.purpose_none),
+          onPurpose,
         )
       }
       Group(stringResource(R.string.copy_of_recordings)) {

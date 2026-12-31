@@ -280,4 +280,15 @@
     <string name="record_stays">rekor %1$s</string>
     <string name="rest_not_counted">Berhenti %1$s tidak dihitung</string>
 
+    <string name="purpose_question">Mau mulai dari mana?</string>
+    <string name="purpose_later">Bisa diganti nanti di Pengaturan</string>
+    <string name="purpose_faster">Lari lebih cepat</string>
+    <string name="purpose_faster_text">Pace, split, rekor, dan target</string>
+    <string name="purpose_walking">Rutin jalan kaki</string>
+    <string name="purpose_walking_text">Jarak dan waktu jalan tiap minggu</string>
+    <string name="purpose_both">Dua-duanya</string>
+    <string name="purpose_both_text">Lari dan jalan dalam satu lintasan</string>
+    <string name="purpose">Tujuan</string>
+    <string name="purpose_none">Belum dipilih</string>
+    <string name="on_opening">Saat Lopa dibuka</string>
 </resources>
