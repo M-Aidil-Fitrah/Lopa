@@ -14,6 +14,7 @@ import com.lopa.app.settings.Settings
 import com.lopa.app.sync.SyncAccount
 import com.lopa.app.sync.SyncCenter
 import com.lopa.app.sync.SyncWorker
+import com.lopa.app.training.PlanStore
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -27,6 +28,7 @@ class LopaApp : Application() {
   val store by lazy { RecordingStore(database.recordings(), onChange = { sync.changed() }) }
   val efforts by lazy { Efforts(database.efforts(), database.recordings()) }
   val goals by lazy { GoalStore(database.items(), onChange = { sync.changed() }) }
+  val plans by lazy { PlanStore(database.items(), onChange = { sync.changed() }) }
   val sync by lazy {
     SyncCenter(
       database.recordings(),

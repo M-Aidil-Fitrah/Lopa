@@ -58,6 +58,9 @@ fun formatWeek(monday: LocalDate, today: LocalDate): String {
   return "$start sampai $end"
 }
 
+/** "Jumat" */
+fun formatDayName(date: LocalDate): String = dayName.format(date)
+
 fun formatDay(date: LocalDate): String = dayFullMonth.format(date)
 
 /** "awal Oktober" */
@@ -106,6 +109,7 @@ private val fullDate = pattern("EEEE d MMMM, HH.mm")
 private val fullDateWithYear = pattern("EEEE d MMMM yyyy, HH.mm")
 private val shortDate = pattern("EEE d MMM, HH.mm")
 private val shortDateWithYear = pattern("EEE d MMM yyyy, HH.mm")
+private val dayName = pattern("EEEE")
 private val dayFullMonth = pattern("d MMMM")
 private val shortMonth = pattern("LLL")
 private val dayMonth = pattern("d MMM")

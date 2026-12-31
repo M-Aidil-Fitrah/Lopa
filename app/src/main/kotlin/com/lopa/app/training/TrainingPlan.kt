@@ -79,14 +79,11 @@ data class TrainingPlan(
   }
 
   private fun lighter(week: Int) = if (week == LIGHT_WEEK) .75 else 1.0
-
-  private companion object {
-    const val LIGHT_WEEK = 4
-    val MORE_REPEATS = listOf(0, 0, 1, -1, 1, 2, 2)
-  }
 }
 
 const val PLAN_WEEKS = 8
+private const val LIGHT_WEEK = 4
+private val MORE_REPEATS = listOf(0, 0, 1, -1, 1, 2, 2)
 
 enum class SessionKind {
   EASY,

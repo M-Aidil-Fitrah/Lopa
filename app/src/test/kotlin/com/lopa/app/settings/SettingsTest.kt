@@ -3,6 +3,9 @@ package com.lopa.app.settings
 import android.content.ContextWrapper
 import android.content.SharedPreferences
 import com.lopa.app.data.ActivityType
+import com.lopa.app.training.Chase
+import com.lopa.app.training.Intervals
+import com.lopa.app.training.StepGoal
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -22,6 +25,23 @@ class SettingsTest {
     assertFalse(settings.isNew())
     assertFalse(Settings(phone).isNew())
     assertEquals(Purpose.BOTH, Settings(phone).purpose.value)
+  }
+
+  @Test
+  fun theLastWorkoutsAreRemembered() {
+    val settings = Settings(phone)
+    assertEquals(Intervals(), settings.intervals.value.value)
+    assertNull(settings.chase.value.value)
+    assertNull(settings.stepGoal.value.value)
+    settings.intervals.set(Intervals(repeats = 8))
+    settings.chase.set(Chase(320, 3_000))
+    settings.stepGoal.set(StepGoal(4_000))
+    val later = Settings(phone)
+    assertEquals(8, later.intervals.value.value.repeats)
+    assertEquals(Chase(320, 3_000), later.chase.value.value)
+    assertEquals(StepGoal(4_000), later.stepGoal.value.value)
+    later.stepGoal.set(null)
+    assertNull(Settings(phone).stepGoal.value.value)
   }
 
   @Test
