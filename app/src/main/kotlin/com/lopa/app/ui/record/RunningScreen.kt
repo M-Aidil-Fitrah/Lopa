@@ -338,14 +338,23 @@ private fun MapFace(
       ) {
         if (offRoute) OffRoute(glass)
         Spacer(Modifier.weight(1f))
-        if (!map.following && !locked) {
-          RoundButton(
-            R.drawable.ic_gps,
-            stringResource(R.string.back_to_me),
-            map::follow,
-            size = 52.dp,
-            glass = glass,
-          )
+        if (!locked) {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            RoundButton(
+              R.drawable.ic_gps,
+              stringResource(R.string.back_to_me),
+              map::follow,
+              size = 52.dp,
+              glass = glass,
+            )
+            RoundButton(
+              R.drawable.ic_map,
+              stringResource(R.string.whole_way),
+              map::showWhole,
+              size = 52.dp,
+              glass = glass,
+            )
+          }
         }
       }
       Column(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {

@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -61,9 +62,9 @@ import com.lopa.app.ui.theme.color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
 import org.maplibre.android.maps.MapLibreMapOptions
@@ -100,8 +101,17 @@ class LiveMapState {
   var following by mutableStateOf(true)
     internal set
 
+  internal var wholeAsked by mutableIntStateOf(0)
+    private set
+
   fun follow() {
     following = true
+  }
+
+  /** Steps back until the whole way fits, and stays there. */
+  fun showWhole() {
+    following = false
+    wholeAsked++
   }
 }
 
@@ -161,6 +171,9 @@ fun LiveMap(
   }
   LaunchedEffect(map, route) { map?.showRoute(route) }
   LaunchedEffect(map, planned) { map?.showPlanned(planned) }
+  LaunchedEffect(map, state.wholeAsked) {
+    if (state.wholeAsked > 0 && !state.following) map?.showWhole(route + planned)
+  }
   val moves = motionAllowed()
   LaunchedEffect(map, position, state.following) {
     val target = position ?: return@LaunchedEffect
@@ -232,6 +245,10 @@ private class RunnerMap(
   private val growingSource = GeoJsonSource("route growing")
   private val runnerSource = GeoJsonSource("runner")
   private val accuracySource = GeoJsonSource("accuracy")
+  private val edge = with(density) { 40.dp.roundToPx() }
+
+  /** The camera stepped back, so it has to come closer to follow again. */
+  private var wide = false
   private val cone =
     SymbolLayer("runner heading", runnerSource.id)
       .withProperties(
@@ -308,6 +325,14 @@ private class RunnerMap(
     growingSource.setGeoJson(shapeOf(route.subList(settled, route.size)))
   }
 
+  fun showWhole(way: List<RoutePoint>) {
+    val spots = (way.map { LatLng(it.lat, it.lon) } + listOfNotNull(shown)).distinct()
+    if (spots.size < 2) return
+    wide = true
+    val bounds = LatLngBounds.Builder().includes(spots).build()
+    map.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, edge), 600)
+  }
+
   suspend fun moveTo(target: GpsPoint, heading: Float?, follow: Boolean, smooth: Boolean) {
     val to = LatLng(target.lat, target.lon)
     val from = shown
@@ -343,10 +368,10 @@ private class RunnerMap(
     shown = spot
     runnerSource.setGeoJson(Point.fromLngLat(spot.longitude, spot.latitude))
     if (!follow) return
-    val camera = CameraPosition.Builder().target(spot)
-    if (zoom != null) camera.zoom(zoom)
+    val closer = zoom ?: CLOSE_ZOOM.takeIf { wide }
+    wide = false
     map.moveCamera(
-      if (zoom != null) CameraUpdateFactory.newCameraPosition(camera.build())
+      if (closer != null) CameraUpdateFactory.newLatLngZoom(spot, closer)
       else CameraUpdateFactory.newLatLng(spot)
     )
   }

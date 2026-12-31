@@ -697,4 +697,5 @@
     <string name="rain_dry">tidak hujan</string>
     <string name="rain_maybe">mungkin hujan</string>
     <string name="rain_wet">hujan</string>
+    <string name="whole_way">Lihat seluruh jalur</string>
 </resources>
