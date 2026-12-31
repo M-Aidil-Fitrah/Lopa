@@ -14,7 +14,7 @@
     <string name="days_of_seven">%1$d dari 7</string>
     <string name="hours_and_minutes">%1$d jam %2$d mnt</string>
     <string name="first_recording">Rekam lari atau jalan pertamamu</string>
-    <string name="first_recording_detail">Rute, pace, dan split tersimpan di HP ini.</string>
+    <string name="first_recording_detail">Peta, split, dan rekormu akan muncul di sini</string>
 
     <string name="map_credit" translatable="false">OpenFreeMap © OpenMapTiles, data OpenStreetMap</string>
 

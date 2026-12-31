@@ -207,7 +207,8 @@ private fun HomeScreen(
       RoundButton(R.drawable.ic_settings, stringResource(R.string.settings), onOpenSettings)
     }
     val day = walking.takeIf { activity == ActivityType.WALK }
-    val track = if (day == null) weekTrack(week, activity, training) else dayTrack(day)
+    val nothingYet = recordings?.isEmpty() == true
+    val track = if (day == null) weekTrack(week, activity, training, nothingYet) else dayTrack(day)
     Column(
       Modifier.tourStop(TourStop.WEEK)
         .clickable(
@@ -251,28 +252,24 @@ private fun HomeScreen(
 
 @Composable
 private fun NothingYet() {
-  Row(
+  Column(
     Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp)
       .fillMaxWidth()
       .clip(RoundedCornerShape(28.dp))
       .background(Palette.surface)
-      .padding(start = 20.dp, end = 8.dp, top = 12.dp),
-    Arrangement.spacedBy(8.dp),
-    Alignment.CenterVertically,
+      .padding(horizontal = 20.dp, vertical = 24.dp),
+    Arrangement.spacedBy(4.dp),
   ) {
-    Column(Modifier.weight(1f).padding(bottom = 12.dp), Arrangement.spacedBy(4.dp)) {
-      Text(
-        stringResource(R.string.first_recording),
-        color = Palette.text,
-        style = MaterialTheme.typography.titleLarge,
-      )
-      Text(
-        stringResource(R.string.first_recording_detail),
-        color = Palette.textSecond,
-        style = MaterialTheme.typography.bodyMedium,
-      )
-    }
-    Kilo(KiloPose.READY, Modifier.size(120.dp))
+    Text(
+      stringResource(R.string.first_recording),
+      color = Palette.text,
+      style = MaterialTheme.typography.titleLarge,
+    )
+    Text(
+      stringResource(R.string.first_recording_detail),
+      color = Palette.textSecond,
+      style = MaterialTheme.typography.bodyMedium,
+    )
   }
 }
 
@@ -354,7 +351,12 @@ private fun previewWalking(goal: Int): WalkDay {
 @Composable
 private fun EmptyHomePreview() = LopaTheme {
   MainScreen(ActivityType.RUN, onRecord = {}) {
-    HomeScreen(emptyList(), previewToday, ActivityType.RUN)
+    HomeScreen(
+      emptyList(),
+      previewToday,
+      ActivityType.RUN,
+      weekGoal = WeekGoal(20_000, 6_000, 9_000_000),
+    )
   }
 }
 

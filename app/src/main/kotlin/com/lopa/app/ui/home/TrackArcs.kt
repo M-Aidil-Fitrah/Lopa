@@ -86,15 +86,22 @@ internal class TrackText(
   val detail: String,
   val description: String,
   val flag: Boolean,
+  /** Nobody has been out yet, so Kilo waits in the middle. */
+  val waits: Boolean = false,
 )
 
 @Composable
-internal fun weekTrack(week: Week, activity: ActivityType, training: Pair<Int, Int>?): TrackText {
+internal fun weekTrack(
+  week: Week,
+  activity: ActivityType,
+  training: Pair<Int, Int>?,
+  waits: Boolean = false,
+): TrackText {
   val other = if (activity == ActivityType.RUN) ActivityType.WALK else ActivityType.RUN
-  val otherKm = formatShortKm(week.now.distanceM(other))
+  val otherKm = week.now.distanceM(other).let { if (it > 0) formatShortKm(it) else "0" }
   val otherGoal = week.goalM(other)
   val timeGoal = week.goal.movingMs
-  val km = formatDistanceKm(week.now.distanceM(activity))
+  val km = week.now.distanceM(activity).let { if (it > 0) formatDistanceKm(it) else "0" }
   val goalM = week.goalM(activity)
   val flagM = week.flagM(activity)
   val fill = week.fill(activity)
@@ -115,7 +122,11 @@ internal fun weekTrack(week: Week, activity: ActivityType, training: Pair<Int, I
           stringResource(R.string.time),
           if (timeGoal == null) hoursAndMinutes(week.now.movingMs)
           else
-            stringResource(R.string.time_of_goal, formatHours(week.now.movingMs), formatHours(timeGoal)),
+            stringResource(
+              R.string.time_of_goal,
+              week.now.movingMs.let { if (it > 0) formatHours(it) else "0" },
+              formatHours(timeGoal),
+            ),
         ),
         if (training == null) {
           LaneText(
@@ -148,6 +159,7 @@ internal fun weekTrack(week: Week, activity: ActivityType, training: Pair<Int, I
         (100 * fill).toInt(),
       ),
     flag = flagM != null,
+    waits = waits,
   )
 }
 
@@ -241,7 +253,7 @@ internal fun TrackArcs(track: TrackText, activity: ActivityType, modifier: Modif
             lane(0, main.value, colors[0].value)
             fills.forEachIndexed { index, it -> lane(index + 1, it.value, colors[index + 1].value) }
             if (track.flag) flag(flag)
-            kilo(angles, activity, main.value, stand.value, backwards)
+            kilo(angles, activity, main.value, stand.value, backwards, track.waits)
           }
         }
     )
@@ -338,6 +350,7 @@ private fun DrawScope.kilo(
   fill: Float,
   stand: Float,
   backwards: Boolean,
+  waits: Boolean,
 ) {
   val run = if (activity == ActivityType.RUN) 1f else 0f
   val at = lerp(FIRST_START, FIRST_END, fill)
@@ -345,7 +358,7 @@ private fun DrawScope.kilo(
   val moving = angles.goForward(travelled / lerp(80f, 150f, run), run)
   for (i in angles.indices) angles[i] = lerp(angles[i], KiloPose.STANDING.angles[i], stand)
   val height = lerp(moving, angles.reachDown(), stand)
-  onTrack(at.coerceAtLeast(LEFTMOST), radii[0] + LANE / 2) {
+  onTrack(if (waits) 90f else at.coerceAtLeast(LEFTMOST), radii[0] + LANE / 2) {
     scale(if (backwards) -KILO_SIZE else KILO_SIZE, KILO_SIZE, Offset.Zero) {
       translate(0f, -height) { drawKilo(angles) }
     }
