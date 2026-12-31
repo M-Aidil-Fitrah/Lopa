@@ -55,26 +55,36 @@ fun Modifier.behindGlass(source: GlassSource): Modifier =
 
 /**
  * A pane of glass with rounded corners. It blurs and bends [source] from Android 13, only blurs on
- * Android 12, and is nearly solid below that or without a [source].
+ * Android 12, and is nearly solid below that or without a [source]. A [bright] pane stands out on
+ * another one.
  */
-fun Modifier.glass(source: GlassSource?, radius: Dp, lifted: Boolean = true): Modifier = composed {
+fun Modifier.glass(
+  source: GlassSource?,
+  radius: Dp,
+  lifted: Boolean = true,
+  bright: Boolean = false,
+): Modifier = composed {
   val shape = RoundedCornerShape(radius)
   val clear =
     source != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !LocalInspectionMode.current
   val base =
-    if (lifted) shadow(12.dp, shape, ambientColor = Color.Black, spotColor = Color.Black) else this
+    if (lifted) shadow(16.dp, shape, ambientColor = Color.Black, spotColor = Color.Black) else this
   val pane =
-    if (clear) base.clip(shape).refracted(source, radius)
-    else base.clip(shape).drawBehind { drawRect(Palette.glass, alpha = SOLID_ALPHA) }
-  pane.border(1.dp, edge, shape)
+    when {
+      clear -> base.clip(shape).refracted(source, radius, bright)
+      bright -> base.clip(shape).drawBehind { drawRect(Color.White, alpha = .12f) }
+      else -> base.clip(shape).drawBehind { drawRect(Palette.glass, alpha = SOLID_ALPHA) }
+    }
+  pane.drawBehind { drawRect(sheen) }.border(1.dp, rim, shape)
 }
 
 @RequiresApi(Build.VERSION_CODES.S)
 @Composable
-private fun Modifier.refracted(source: GlassSource, radius: Dp): Modifier {
+private fun Modifier.refracted(source: GlassSource, radius: Dp, bright: Boolean): Modifier {
   val layer = rememberGraphicsLayer()
   var origin by remember { mutableStateOf(Offset.Zero) }
-  val lens = remember { Lens() }
+  val lens = remember(bright) { Lens(bright) }
+  val bends = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
   return onGloballyPositioned { origin = it.positionInRoot() }
     .drawBehind {
       layer.renderEffect = lens.effect(size, radius.toPx(), density).asComposeRenderEffect()
@@ -83,23 +93,25 @@ private fun Modifier.refracted(source: GlassSource, radius: Dp): Modifier {
         translate(source.origin.x - origin.x, source.origin.y - origin.y) { drawLayer(source.layer) }
       }
       drawLayer(layer)
-      drawRect(Palette.glass, alpha = CLEAR_ALPHA)
+      // Where the glass bends, it colours the light itself.
+      if (!bends) drawRect(if (bright) Color.White else Palette.glass, alpha = if (bright) .14f else .42f)
     }
 }
 
 /** Keeps the effect until the pane changes size. */
 @RequiresApi(Build.VERSION_CODES.S)
-private class Lens {
+private class Lens(private val bright: Boolean) {
   private var size = Size.Unspecified
   private var made: RenderEffect? = null
 
   fun effect(size: Size, radius: Float, density: Float): RenderEffect {
     made?.let { if (size == this.size) return it }
     this.size = size
-    val blur = RenderEffect.createBlurEffect(6 * density, 6 * density, Shader.TileMode.CLAMP)
+    val soft = (if (bright) 2 else 3) * density
+    val blur = RenderEffect.createBlurEffect(soft, soft, Shader.TileMode.CLAMP)
     val effect =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        RenderEffect.createChainEffect(bend(size, radius, density), blur)
+        RenderEffect.createChainEffect(bend(size, radius, density, bright), blur)
       } else {
         blur
       }
@@ -109,16 +121,23 @@ private class Lens {
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private fun bend(size: Size, radius: Float, density: Float): RenderEffect {
+private fun bend(size: Size, radius: Float, density: Float, bright: Boolean): RenderEffect {
   val shader = RuntimeShader(LENS)
+  val depth = (26 * density).coerceAtMost(size.minDimension * .42f)
   shader.setFloatUniform("size", size.width, size.height)
   shader.setFloatUniform("radius", radius.coerceAtMost(size.minDimension / 2))
-  shader.setFloatUniform("depth", 18 * density)
-  shader.setFloatUniform("strength", 22 * density)
+  shader.setFloatUniform("depth", depth)
+  shader.setFloatUniform("strength", depth * 1.7f)
+  shader.setFloatUniform("rim", 5 * density)
+  shader.setFloatUniform("lift", if (bright) .15f else .055f)
   return RenderEffect.createRuntimeShaderEffect(shader, "content")
 }
 
-/** Near the edge the pane curves, so it shows what lies further in, and catches some light. */
+/**
+ * Near the edge the pane curves: it shows what lies further in, turned around at the very rim, and
+ * splits its colours a little. Dark things behind it come out clearer and bright ones calmer, so
+ * the words on the glass stay readable. Light falls in from the upper left.
+ */
 private const val LENS =
   """
 uniform shader content;
@@ -126,6 +145,8 @@ uniform float2 size;
 uniform float radius;
 uniform float depth;
 uniform float strength;
+uniform float rim;
+uniform float lift;
 
 float outside(float2 p) {
   float2 q = abs(p - size * 0.5) - size * 0.5 + radius;
@@ -137,14 +158,40 @@ half4 main(float2 p) {
   float t = clamp(1.0 + d / depth, 0.0, 1.0);
   float2 slope = float2(outside(p + float2(1, 0)) - d, outside(p + float2(0, 1)) - d);
   float bend = (1.0 - sqrt(max(1.0 - t * t, 0.0))) * strength;
-  half4 color = content.eval(p - slope * bend);
-  float light = max(dot(slope, float2(-0.7, -0.7)), 0.0) * t * t * t * 0.16;
-  return half4(min(color.rgb + light, 1.0), 1.0);
+  float3 color = content.eval(p - slope * bend).rgb;
+  if (bend > 1.0) {
+    color.r = content.eval(p - slope * bend * 0.965).r;
+    color.b = content.eval(p - slope * bend * 1.035).b;
+  }
+
+  float grey = dot(color, float3(0.3, 0.59, 0.11));
+  color = max(mix(float3(grey), color, 1.25), 0.0);
+  color *= 1.25 / (0.85 + grey);
+  color = color * 0.8 + float3(lift, lift * 0.95, lift * 1.08);
+
+  float near = clamp(1.0 + d / rim, 0.0, 1.0);
+  float lit = max(dot(slope, float2(-0.6, -0.8)), 0.0);
+  float back = max(dot(slope, float2(0.6, 0.8)), 0.0);
+  color += near * near * (lit * lit * 0.34 + back * back * 0.2);
+  return half4(half3(min(color, 1.0)), 1.0);
 }
 """
 
-private const val CLEAR_ALPHA = .42f
 private const val SOLID_ALPHA = .88f
 
-private val edge =
-  Brush.verticalGradient(listOf(Color.White.copy(alpha = .26f), Color.White.copy(alpha = .08f)))
+/** The light on the pane itself, strongest where it comes in. */
+private val sheen =
+  Brush.verticalGradient(
+    0f to Color.White.copy(alpha = .07f),
+    .5f to Color.Transparent,
+    1f to Color.White.copy(alpha = .02f),
+  )
+
+/** The polished edge: bright at the upper left, and again where the light leaves. */
+private val rim =
+  Brush.linearGradient(
+    0f to Color.White.copy(alpha = .62f),
+    .3f to Color.White.copy(alpha = .2f),
+    .65f to Color.White.copy(alpha = .1f),
+    1f to Color.White.copy(alpha = .42f),
+  )

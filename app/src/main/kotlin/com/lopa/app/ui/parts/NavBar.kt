@@ -3,11 +3,9 @@ package com.lopa.app.ui.parts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
@@ -72,18 +72,7 @@ fun NavBar(
   ) {
     BoxWithConstraints(Modifier.weight(1f).height(68.dp).glass(glass, 34.dp).padding(6.dp)) {
       val width = maxWidth / Tab.entries.size
-      val offset by
-        animateDpAsState(
-          width * open.ordinal,
-          spring(dampingRatio = .82f, stiffness = Spring.StiffnessMediumLow),
-        )
-      Box(
-        Modifier.offset(x = offset)
-          .width(width)
-          .fillMaxHeight()
-          .background(Color.White.copy(alpha = .12f), RoundedCornerShape(28.dp))
-          .border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(28.dp))
-      )
+      Drop(open.ordinal, width, glass)
       Row(Modifier.fillMaxSize()) {
         Tab.entries.forEach { tab ->
           val tint by animateColorAsState(if (tab == open) Palette.amber else Palette.text)
@@ -109,6 +98,23 @@ fun NavBar(
     }
     RecordButton(activity, onRecord)
   }
+}
+
+/** A drop of clearer glass on the open tab. The side it moves to goes first, so it stretches. */
+@Composable
+private fun Drop(at: Int, width: Dp, glass: GlassSource?) {
+  val before = remember { intArrayOf(at) }
+  val forward = remember(at) { (at >= before[0]).also { before[0] = at } }
+  val first = spring<Dp>(dampingRatio = .8f, stiffness = 520f)
+  val second = spring<Dp>(dampingRatio = .74f, stiffness = 210f)
+  val start by animateDpAsState(width * at, if (forward) second else first)
+  val end by animateDpAsState(width * (at + 1), if (forward) first else second)
+  Box(
+    Modifier.offset(x = start)
+      .width((end - start).coerceAtLeast(width / 2))
+      .fillMaxHeight()
+      .glass(glass, 28.dp, lifted = false, bright = true)
+  )
 }
 
 @Composable
