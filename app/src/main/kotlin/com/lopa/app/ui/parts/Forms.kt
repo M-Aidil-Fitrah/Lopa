@@ -38,9 +38,15 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lopa.app.ui.theme.Palette
 
-/** The way out of a screen, with the name of the screen next to it. */
+/** The way out of a screen, with the name of the screen next to it and room for one more [action]. */
 @Composable
-fun ScreenTitle(@DrawableRes icon: Int, description: String, title: String, onClose: () -> Unit) {
+fun ScreenTitle(
+  @DrawableRes icon: Int,
+  description: String,
+  title: String,
+  onClose: () -> Unit,
+  action: (@Composable () -> Unit)? = null,
+) {
   Row(
     Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
     Arrangement.spacedBy(12.dp),
@@ -49,10 +55,11 @@ fun ScreenTitle(@DrawableRes icon: Int, description: String, title: String, onCl
     RoundButton(icon, description, onClose)
     Text(
       title,
-      Modifier.semantics { heading() },
+      Modifier.weight(1f).semantics { heading() },
       color = Palette.text,
       style = MaterialTheme.typography.titleLarge,
     )
+    action?.invoke()
   }
 }
 

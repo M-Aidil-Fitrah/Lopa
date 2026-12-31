@@ -2,7 +2,9 @@ package com.lopa.app.ui.progress
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -117,14 +119,17 @@ private fun GoalScreen(
 ) {
   var perWeek by rememberSaveable { mutableStateOf(weekly) }
   var picked by rememberSaveable { mutableStateOf(distance ?: firstWithout(goals)) }
-  val editing = if (perWeek) week != WeekGoal() else goals.any { it.distance == picked }
+  val goal = goals.find { it.distance == picked }
+  val editing = if (perWeek) week != WeekGoal() else goal != null
   Column(Modifier.fillMaxSize().background(Palette.ground).navigationBarsPadding()) {
     ScreenTitle(
       R.drawable.ic_close,
       stringResource(R.string.close),
       stringResource(if (editing) R.string.edit_goal else R.string.new_goal),
       onClose,
-    )
+    ) {
+      if (!perWeek && goal != null) TextLink(stringResource(R.string.remove_goal), { onRemove(goal) })
+    }
     Segments(
       listOf(stringResource(R.string.time), stringResource(R.string.per_week)),
       if (perWeek) 1 else 0,
@@ -133,7 +138,7 @@ private fun GoalScreen(
       height = 50.dp,
     )
     if (perWeek) WeekForm(week, lastWeek, onSaveWeek)
-    else TimeForm(picked, { picked = it }, efforts, goals, onSaveTime, onRemove)
+    else TimeForm(picked, { picked = it }, efforts, goal, onSaveTime)
   }
 }
 
@@ -144,16 +149,14 @@ private fun firstWithout(goals: List<TimeGoal>): RaceDistance {
 }
 
 @Composable
-private fun TimeForm(
+private fun ColumnScope.TimeForm(
   distance: RaceDistance,
   onDistance: (RaceDistance) -> Unit,
   efforts: List<Effort>,
-  goals: List<TimeGoal>,
+  goal: TimeGoal?,
   onSave: (TimeGoal) -> Unit,
-  onRemove: (TimeGoal) -> Unit,
 ) {
   val record = remember(efforts) { recordsOf(efforts) }[distance]
-  val goal = goals.find { it.distance == distance }
   val wheels = distance.wheels
   val start =
     remember(distance) {
@@ -164,9 +167,11 @@ private fun TimeForm(
   val ms = wheels.ms(big, small)
   val hours = distance == RaceDistance.HALF_MARATHON
   val beaten = record != null && record.movingMs / 1000 <= ms / 1000
-  Column(
-    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)
-  ) {
+  Form(
+    stringResource(R.string.save_goal),
+    { onSave(TimeGoal(distance, ms)) },
+    enabled = !beaten && ms > 0,
+  ) { room ->
     Quiet(stringResource(R.string.run_this_far))
     @OptIn(ExperimentalLayoutApi::class)
     FlowRow(
@@ -198,6 +203,7 @@ private fun TimeForm(
       wheelNumbers(136.dp),
       Modifier.padding(top = 12.dp, bottom = 8.dp),
       between = ":",
+      height = (room - TIME_FORM_REST).coerceIn(280.dp, 332.dp),
     )
     Summary {
       Line(
@@ -211,25 +217,11 @@ private fun TimeForm(
         quiet = record == null,
       )
     }
-    BigButton(
-      stringResource(R.string.save_goal),
-      { onSave(TimeGoal(distance, ms)) },
-      Modifier.padding(top = 20.dp),
-      enabled = !beaten && ms > 0,
-      height = 72.dp,
-    )
-    if (goal != null) {
-      TextLink(
-        stringResource(R.string.remove_goal),
-        { onRemove(goal) },
-        Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp),
-      )
-    }
   }
 }
 
 @Composable
-private fun WeekForm(goal: WeekGoal, lastWeek: WeekTotals, onSave: (WeekGoal) -> Unit) {
+private fun ColumnScope.WeekForm(goal: WeekGoal, lastWeek: WeekTotals, onSave: (WeekGoal) -> Unit) {
   var run by rememberSaveable { mutableIntStateOf(weekKilometres.nearest((goal.runM ?: 0) / 1000)) }
   var walk by rememberSaveable { mutableIntStateOf(weekKilometres.nearest((goal.walkM ?: 0) / 1000)) }
   var time by rememberSaveable {
@@ -240,8 +232,17 @@ private fun WeekForm(goal: WeekGoal, lastWeek: WeekTotals, onSave: (WeekGoal) ->
   val hours = remember(none) { weekMinutes.map { if (it == 0) none else formatHours(it * 60_000L) } }
   val names =
     listOf(R.string.week_run, R.string.week_walk, R.string.week_time).map { stringResource(it) }
-  Column(
-    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)
+  Form(
+    stringResource(R.string.save_goal),
+    {
+      onSave(
+        WeekGoal(
+          runM = (weekKilometres[run] * 1000).takeIf { it > 0 },
+          walkM = (weekKilometres[walk] * 1000).takeIf { it > 0 },
+          movingMs = (weekMinutes[time] * 60_000L).takeIf { it > 0 },
+        )
+      )
+    },
   ) {
     Quiet(stringResource(R.string.reach_every_week))
     Row(Modifier.padding(start = WHEELS_INSET, end = WHEELS_INSET, top = 20.dp)) {
@@ -268,22 +269,41 @@ private fun WeekForm(goal: WeekGoal, lastWeek: WeekTotals, onSave: (WeekGoal) ->
       Line(stringResource(R.string.walk), formatShortKm(lastWeek.walkM), stringResource(R.string.km))
       Line(stringResource(R.string.time), formatHours(lastWeek.movingMs), stringResource(R.string.hour))
     }
-    BigButton(
-      stringResource(R.string.save_goal),
-      {
-        onSave(
-          WeekGoal(
-            runM = (weekKilometres[run] * 1000).takeIf { it > 0 },
-            walkM = (weekKilometres[walk] * 1000).takeIf { it > 0 },
-            movingMs = (weekMinutes[time] * 60_000L).takeIf { it > 0 },
-          )
-        )
-      },
-      Modifier.padding(top = 20.dp),
-      height = 72.dp,
-    )
   }
 }
+
+/**
+ * What to fill in, with the button to save it always in sight below. [content] gets the height it
+ * can use before it has to scroll.
+ */
+@Composable
+private fun ColumnScope.Form(
+  save: String,
+  onSave: () -> Unit,
+  enabled: Boolean = true,
+  content: @Composable ColumnScope.(Dp) -> Unit,
+) {
+  BoxWithConstraints(Modifier.weight(1f)) {
+    val room = maxHeight
+    Column(
+      Modifier.fillMaxSize()
+        .verticalScroll(rememberScrollState())
+        .padding(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+      content(room)
+    }
+  }
+  BigButton(
+    save,
+    onSave,
+    Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp),
+    enabled = enabled,
+    height = 72.dp,
+  )
+}
+
+/** The height of everything on the form for a time but the wheels. */
+private val TIME_FORM_REST = 292.dp
 
 /** Large enough without the text size of the phone, which the lens does not follow. */
 @Composable
@@ -359,6 +379,12 @@ private val lastWeekPreview = WeekTotals(16_200.0, 4_000.0, 8_040_000)
 @Preview(name = "target baru", widthDp = 412, heightDp = 915)
 @Composable
 private fun NewGoalPreview() = LopaTheme {
+  GoalScreen(previewEfforts, noGoals, WeekGoal(), lastWeekPreview, null, weekly = false)
+}
+
+@Preview(name = "target baru di HP pendek", widthDp = 375, heightDp = 794)
+@Composable
+private fun ShortGoalPreview() = LopaTheme {
   GoalScreen(previewEfforts, noGoals, WeekGoal(), lastWeekPreview, null, weekly = false)
 }
 
