@@ -659,4 +659,6 @@
     <string name="look_dark">Gelap</string>
     <string name="look_light">Terang</string>
     <string name="look_phone">Ikuti HP</string>
+    <string name="tour_again">Ulangi tutor</string>
+    <string name="tour_again_detail">Lima langkah singkat</string>
 </resources>

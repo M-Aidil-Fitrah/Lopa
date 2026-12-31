@@ -151,6 +151,7 @@ fun MainNavigation() {
             onShoe = { screens.open(key, ShoeDetail(it)) },
             onImport = { screens.open(key, ImportRuns) },
             onBackup = { screens.open(key, BackupPreferences) },
+            onTour = { screens.close(key) },
             onBack = { screens.close(key) },
           )
         }

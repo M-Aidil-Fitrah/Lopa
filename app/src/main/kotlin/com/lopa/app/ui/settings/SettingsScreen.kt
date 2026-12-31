@@ -78,6 +78,7 @@ fun SettingsRoute(
   onShoe: (String?) -> Unit,
   onImport: () -> Unit,
   onBackup: () -> Unit,
+  onTour: () -> Unit,
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -129,6 +130,10 @@ fun SettingsRoute(
     onShoe = onShoe,
     onImport = onImport,
     onBackup = onBackup,
+    onTour = {
+      settings.tourSeen.set(false)
+      onTour()
+    },
     onExport = rememberExportAll().takeIf { recordings.any { it.pointCount > 0 } },
     onBack = onBack,
   )
@@ -161,6 +166,7 @@ private fun SettingsScreen(
   onPurpose: () -> Unit = {},
   onImport: () -> Unit = {},
   onBackup: () -> Unit = {},
+  onTour: () -> Unit = {},
   onExport: (() -> Unit)? = null,
   onBack: () -> Unit = {},
 ) {
@@ -227,6 +233,12 @@ private fun SettingsScreen(
           stringResource(R.string.purpose),
           stringResource(purpose?.label ?: R.string.purpose_none),
           onPurpose,
+        )
+        Open(
+          R.drawable.ic_undo,
+          stringResource(R.string.tour_again),
+          stringResource(R.string.tour_again_detail),
+          onTour,
         )
       }
       Group(stringResource(R.string.data)) {
