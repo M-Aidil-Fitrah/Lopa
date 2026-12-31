@@ -260,7 +260,7 @@ private fun RowScope.Tick(text: String, on: Boolean, onChange: (Boolean) -> Unit
     Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     Alignment.CenterVertically,
   ) {
-    if (on) LopaIcon(R.drawable.ic_check, 18.dp, Palette.amber)
+    if (on) LopaIcon(R.drawable.ic_check, 18.dp, Palette.accent)
     else Spacer(Modifier.size(18.dp).border(1.5.dp, Palette.lane, CircleShape))
     Text(text, color = color, style = MaterialTheme.typography.titleMedium)
   }

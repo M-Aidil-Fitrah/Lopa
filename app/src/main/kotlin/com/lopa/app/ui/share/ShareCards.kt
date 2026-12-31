@@ -38,6 +38,7 @@ import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.kilo.drawKilo
 import com.lopa.app.ui.kilo.drawMarker
 import com.lopa.app.ui.map.routeLines
+import com.lopa.app.ui.theme.DarkColors
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.barlow
@@ -97,10 +98,10 @@ internal fun DrawScope.drawShareCard(
     ShareCard.Figures -> drawFigures(content, choice, text)
     ShareCard.Route -> drawRoute(content, choice, text)
     is ShareCard.OnMap -> {
-      drawRect(Palette.mapLand)
+      drawRect(DarkColors.mapLand)
       card.map?.let { drawCropped(it) }
       val frame = shareFrame(content.route)
-      val lines = routeLines(content.route, frame, size.width, size.height, content.activity)
+      val lines = routeLines(content.route, frame, size.width, size.height, content.activity, DarkColors)
       lines.forEach { it.draw(this, size.width * 9f / FRAME_WIDTH) }
       if (Shown.KILO in choice) {
         val end = content.route.last().let { frame.place(it.lat, it.lon) }
@@ -113,12 +114,12 @@ internal fun DrawScope.drawShareCard(
       drawOnPicture(content, choice, text, fromX = 213f)
       if (card.map != null) {
         val s = size.width / 231
-        val credit = text.line(this, content.words.mapCredit, small(6.6f * s), Palette.textSecond)
+        val credit = text.line(this, content.words.mapCredit, small(6.6f * s), DarkColors.textSecond)
         drawText(credit, topLeft = Offset(18 * s, 396 * s))
       }
     }
     is ShareCard.OnPhoto -> {
-      drawRect(Palette.surface)
+      drawRect(DarkColors.surface)
       card.photo?.let { drawCropped(it) }
       val kilo = Shown.KILO in choice
       drawOnPicture(content, choice, text, fromX = if (kilo) 160f else 213f)
@@ -157,19 +158,19 @@ private fun DrawScope.drawFigures(content: ShareContent, choice: ShareChoice, te
 /** Only the way, over a track. */
 private fun DrawScope.drawRoute(content: ShareContent, choice: ShareChoice, text: TextMeasurer) {
   val s = size.width / 272
-  drawRect(Palette.ground)
+  drawRect(DarkColors.ground)
   val middle = Offset(136 * s, 670 * s)
-  listOf(Palette.red, Palette.run, Palette.amber, Palette.cream, Palette.walk).forEachIndexed { i, it ->
+  listOf(DarkColors.red, Palette.run, DarkColors.amber, Palette.cream, Palette.walk).forEachIndexed { i, it ->
     drawCircle(it, (257.5f - i * 24) * s, middle, style = Stroke(21 * s))
   }
-  drawText(text.line(this, NAME, brand(21 * s), Palette.text), topLeft = Offset(21 * s, 18 * s))
+  drawText(text.line(this, NAME, brand(21 * s), DarkColors.text), topLeft = Offset(21 * s, 18 * s))
   if (content.route.isNotEmpty()) {
     val width = 172f
     val height = 196f
     // A larger frame, because a frame never comes closer than a few streets.
     val frame = frameOf(content.route, width * 3, height * 3, Padding(top = 12f, side = 12f, bottom = 12f))
     translate(50 * s, 42 * s) {
-      routeLines(content.route, frame, width * s, height * s, content.activity).forEach {
+      routeLines(content.route, frame, width * s, height * s, content.activity, DarkColors).forEach {
         it.draw(this, 7 * s)
       }
     }
@@ -196,7 +197,7 @@ private fun DrawScope.drawOnPicture(
       1f to Palette.deep.copy(alpha = .92f),
     )
   )
-  drawText(text.line(this, NAME, brand(18 * s), Palette.text), topLeft = Offset(18 * s, 20 * s))
+  drawText(text.line(this, NAME, brand(18 * s), DarkColors.text), topLeft = Offset(18 * s, 20 * s))
   drawSummary(content, choice, text, s, 18f, fromX, figureBase = 340f, labelTop = 346f, smallBase = 387f)
 }
 
@@ -215,20 +216,20 @@ private fun DrawScope.drawSummary(
   val words = content.words
   val (lead, others) = choice.ranked(Shown.DISTANCE, Shown.TIME, Shown.PACE)
   val size = if (left > 20) 90 else 76
-  val figure = text.fitting(this, words.figures.getValue(lead), size * s, 170 * s, Palette.text)
+  val figure = text.fitting(this, words.figures.getValue(lead), size * s, 170 * s, DarkColors.text)
   drawText(figure, topLeft = Offset((left - 2) * s, figureBase * s - figure.lastBaseline))
   val unit = if (lead == Shown.DISTANCE) words.km else words.labels.getValue(lead)
-  val km = text.line(this, unit, small(size * .235f * s, FontWeight.SemiBold), Palette.textSecond)
+  val km = text.line(this, unit, small(size * .235f * s, FontWeight.SemiBold), DarkColors.textSecond)
   drawText(km, topLeft = Offset((left + 2) * s + figure.size.width, figureBase * s - km.lastBaseline))
   // Long figures become smaller together, so they never run into Kilo.
   fun values(pixels: Float) =
-    others.map { text.line(this, words.figures.getValue(it), brand(pixels), Palette.text) }
+    others.map { text.line(this, words.figures.getValue(it), brand(pixels), DarkColors.text) }
   val gaps = GAP * (others.size - 1).coerceAtLeast(0)
   val wide = values(31 * s).sumOf { it.size.width }
   val room = (right - left - gaps) * s
   var x = left * s
   values(31 * s * minOf(1f, room / wide.coerceAtLeast(1))).forEachIndexed { i, value ->
-    val label = text.line(this, words.labels.getValue(others[i]), small(10.5f * s), Palette.textSecond)
+    val label = text.line(this, words.labels.getValue(others[i]), small(10.5f * s), DarkColors.textSecond)
     drawText(label, topLeft = Offset(x, labelTop * s))
     drawText(value, topLeft = Offset(x - s, smallBase * s - value.lastBaseline))
     x += maxOf(label.size.width, value.size.width) + GAP * s

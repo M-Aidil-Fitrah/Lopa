@@ -36,6 +36,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.lopa.app.R
 import com.lopa.app.ui.kilo.drawKilo
 import com.lopa.app.ui.motionAllowed
+import com.lopa.app.ui.theme.DarkColors
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Palette
 import kotlin.math.PI
@@ -148,7 +149,7 @@ private fun DrawScope.letter(index: Int, lane: Lane) {
           drawPath(shape, LANES[index])
         }
         if (lane.cream > 0) clipRect(top = 0f, bottom = cream, right = LETTER_WIDTH) {
-          drawPath(shape, Palette.cream)
+          drawPath(shape, Palette.strong)
         }
       }
     }
@@ -157,7 +158,7 @@ private fun DrawScope.letter(index: Int, lane: Lane) {
 
 private const val LANE_HEIGHT = 1_500f
 private const val CREAM_HEIGHT = 260f
-private val LANES = listOf(Palette.run, Palette.amber, Color(0xFF2F86B5), Palette.red)
+private val LANES = listOf(Palette.run, DarkColors.amber, Color(0xFF2F86B5), DarkColors.red)
 
 private val whole = lazyPaths(0f)
 private val finished = lazyPaths(1f)

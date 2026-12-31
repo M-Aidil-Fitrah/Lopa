@@ -191,7 +191,7 @@ internal fun MoveCard(on: Boolean, onChange: (Boolean) -> Unit) {
     Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(R.drawable.ic_watch, 24.dp, Palette.walk)
+    LopaIcon(R.drawable.ic_watch, 24.dp, Palette.walkAccent)
     Column(Modifier.weight(1f)) {
       Text(
         stringResource(R.string.remind_to_move),

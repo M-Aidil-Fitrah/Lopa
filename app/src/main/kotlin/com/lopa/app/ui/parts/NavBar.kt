@@ -76,7 +76,7 @@ fun NavBar(
       Drop(open.ordinal, width, glass)
       Row(Modifier.fillMaxSize()) {
         Tab.entries.forEach { tab ->
-          val tint by animateColorAsState(if (tab == open) Palette.amber else Palette.text)
+          val tint by animateColorAsState(if (tab == open) Palette.accentText else Palette.text)
           Column(
             Modifier.weight(1f)
               .fillMaxHeight()
@@ -127,12 +127,13 @@ private fun Drop(at: Int, width: Dp, glass: GlassSource?) {
 @Composable
 private fun RecordButton(activity: ActivityType, onClick: () -> Unit) {
   val color by animateColorAsState(activity.color)
+  val shade = Color.Black.copy(alpha = if (Palette.isLight) .35f else 1f)
   val description =
     if (activity == ActivityType.RUN) R.string.record_run else R.string.record_walk
   Box(
     Modifier.size(68.dp)
       .tourStop(TourStop.RECORD)
-      .shadow(12.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
+      .shadow(12.dp, CircleShape, ambientColor = shade, spotColor = shade)
       .background(color, CircleShape)
       .pressable(onClick = onClick, shape = CircleShape),
     Alignment.Center,

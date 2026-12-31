@@ -137,7 +137,8 @@ internal fun MapPanel(glass: GlassSource, modifier: Modifier = Modifier, content
 }
 
 /** Behind what can be tapped on glass, whatever is under it. */
-internal val QuietOnGlass = Palette.text.copy(alpha = .1f)
+internal val QuietOnGlass
+  get() = Palette.text.copy(alpha = .1f)
 
 /** One of two actions next to each other. */
 @Composable

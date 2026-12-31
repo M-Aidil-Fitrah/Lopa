@@ -94,7 +94,7 @@ fun TextBox(
     singleLine = true,
     visualTransformation =
       if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-    cursorBrush = SolidColor(Palette.amber),
+    cursorBrush = SolidColor(Palette.accent),
     decorationBox = { field ->
       Box(
         Modifier.heightIn(min = 56.dp)
@@ -116,8 +116,8 @@ fun TextBox(
 fun Pill(
   text: String,
   picked: Boolean,
-  pickedBack: Color = Palette.cream,
-  pickedText: Color = Palette.deep,
+  pickedBack: Color = Palette.strong,
+  pickedText: Color = Palette.onStrong,
   otherBack: Color = Palette.surface,
   otherText: Color = Palette.textSecond,
   onPick: () -> Unit,

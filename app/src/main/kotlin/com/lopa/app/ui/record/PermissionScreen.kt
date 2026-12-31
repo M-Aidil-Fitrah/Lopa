@@ -104,7 +104,7 @@ internal fun PermissionScreen(
 @Composable
 private fun Reason(@DrawableRes icon: Int, text: String) {
   Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-    LopaIcon(icon, 20.dp, Palette.amber)
+    LopaIcon(icon, 20.dp, Palette.accent)
     Text(text, color = Palette.text, style = MaterialTheme.typography.titleMedium)
   }
 }

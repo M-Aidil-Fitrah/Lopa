@@ -104,7 +104,7 @@ fun GoalCard(progress: GoalProgress, today: LocalDate, zone: ZoneId, onOpen: () 
         else -> stringResource(R.string.goal_left, formatDuration(left))
       },
       Modifier.padding(top = 4.dp, bottom = 4.dp),
-      color = if (progress.reached) Palette.amber else Palette.textSecond,
+      color = if (progress.reached) Palette.accentText else Palette.textSecond,
       style = MaterialTheme.typography.bodyLarge,
     )
     Road(progress, today, zone)
@@ -137,7 +137,7 @@ private fun Road(progress: GoalProgress, today: LocalDate, zone: ZoneId) {
             if (at.value > 0f) drawPath(done, Palette.run, style = wide)
             drawPath(road, Palette.ground, style = middle)
             translate(312f, 4f) {
-              with(flag) { draw(Size(24f, 24f), colorFilter = ColorFilter.tint(Palette.amber)) }
+              with(flag) { draw(Size(24f, 24f), colorFilter = ColorFilter.tint(Palette.accent)) }
             }
             val here = length.getPosition(length.length * at.value.coerceAtMost(CLOSEST))
             val pose = if (progress.reached) KiloPose.CHEERING else KiloPose.STANDING

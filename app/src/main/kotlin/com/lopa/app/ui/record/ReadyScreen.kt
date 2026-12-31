@@ -167,12 +167,12 @@ internal fun ReadyScreen(
               stringResource(R.string.target),
               if (stepGoal == null) stringResource(R.string.no_target)
               else stringResource(R.string.steps_value, formatCount(stepGoal.steps)),
-              Palette.walk,
+              Palette.walkAccent,
             ) {
               onSetUp(SetUpStep.STEP_GOAL)
             }
           }
-          val tint = if (activity == ActivityType.RUN) Palette.amber else Palette.walk
+          val tint = if (activity == ActivityType.RUN) Palette.accent else Palette.walkAccent
           if (hasRoutes) {
             Choice(
               R.drawable.ic_map,
@@ -224,7 +224,7 @@ private fun GpsPill(accuracyM: Float?, glass: GlassSource) {
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(R.drawable.ic_gps, 20.dp, Palette.amber)
+    LopaIcon(R.drawable.ic_gps, 20.dp, Palette.accent)
     Text(
       when {
         accuracyM == null -> stringResource(R.string.gps_searching)
@@ -272,7 +272,7 @@ private fun Choice(
   @DrawableRes icon: Int,
   title: String,
   value: String,
-  tint: Color = Palette.amber,
+  tint: Color = Palette.accent,
   onOpen: () -> Unit,
 ) {
   Row(
@@ -313,14 +313,14 @@ private fun Need(missing: Missing, onFix: () -> Unit) {
     Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(icon, 22.dp, Palette.amber)
+    LopaIcon(icon, 22.dp, Palette.accent)
     Text(
       stringResource(text),
       Modifier.weight(1f),
       color = Palette.textSecond,
       style = MaterialTheme.typography.bodyMedium,
     )
-    TextLink(stringResource(action), onFix, color = Palette.amber)
+    TextLink(stringResource(action), onFix, color = Palette.accentText)
   }
 }
 

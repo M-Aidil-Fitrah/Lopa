@@ -67,6 +67,7 @@ import com.lopa.app.ui.parts.TextLink
 import com.lopa.app.ui.parts.WHEELS_INSET
 import com.lopa.app.ui.parts.Wheel
 import com.lopa.app.ui.parts.Wheels
+import com.lopa.app.ui.theme.DarkColors
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
@@ -310,7 +311,7 @@ private val TIME_FORM_REST = 292.dp
 private fun wheelNumbers(size: Dp): TextStyle =
   with(LocalDensity.current) { Numbers.large.copy(fontSize = size.toSp(), lineHeight = size.toSp()) }
 
-private val laneColors = listOf(Palette.run, Palette.walk, Palette.amber)
+private val laneColors = listOf(Palette.run, Palette.walk, DarkColors.amber)
 
 private fun List<Int>.nearest(value: Int): Int =
   indices.minBy { kotlin.math.abs(this[it] - value) }

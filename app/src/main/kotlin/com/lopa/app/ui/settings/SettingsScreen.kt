@@ -49,6 +49,7 @@ import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.backup.BackupStatus
 import com.lopa.app.data.Split
+import com.lopa.app.settings.Look
 import com.lopa.app.settings.Purpose
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
@@ -95,6 +96,7 @@ fun SettingsRoute(
   val voice by settings.voice.on.collectAsStateWithLifecycle()
   val voiceState = speaker?.state?.collectAsStateWithLifecycle()?.value ?: VoiceState.LOADING
   val keepScreenOn by settings.keepScreenOn.on.collectAsStateWithLifecycle()
+  val look by settings.look.collectAsStateWithLifecycle()
   val purpose by settings.purpose.collectAsStateWithLifecycle()
   val weightKg by settings.weightKg.collectAsStateWithLifecycle()
   val sync by app.sync.status.collectAsStateWithLifecycle()
@@ -121,6 +123,8 @@ fun SettingsRoute(
     onAutostart = context::openXiaomiAutostart,
     onBattery = context::openXiaomiBattery,
     onPurpose = onPurpose,
+    look = look,
+    onLook = settings::show,
     shoes = rememberShoes().orEmpty(),
     onShoe = onShoe,
     onImport = onImport,
@@ -141,6 +145,8 @@ private fun SettingsScreen(
   onlyHere: Boolean = false,
   exportDetail: String = "",
   purpose: Purpose? = null,
+  look: Look = Look.DARK,
+  onLook: (Look) -> Unit = {},
   shoes: List<WornShoe> = emptyList(),
   onShoe: (String?) -> Unit = {},
   weightKg: Int? = null,
@@ -204,6 +210,7 @@ private fun SettingsScreen(
           { onShoe(null) },
         )
       }
+      LookPicker(look, onLook)
       Group(stringResource(R.string.about_you)) {
         // The first tap starts in the middle, from there it is one kilogram at a time.
         StepperRow(
@@ -385,7 +392,7 @@ private const val LIGHTEST_KG = 30
 private const val HEAVIEST_KG = 200
 private val EXAMPLE = Split(km = 4, movingMs = 318_000)
 
-@Preview(name = "pengaturan", widthDp = 412, heightDp = 915)
+@Preview(name = "pengaturan", widthDp = 412, heightDp = 2000)
 @Composable
 private fun SettingsPreview() = LopaTheme {
   SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true, "Simpan salinan di folder pilihanmu", onlyHere = true, exportDetail = "Semua lari dalam satu file", onExport = {}, shoes = previewShoes)

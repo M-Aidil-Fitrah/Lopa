@@ -37,6 +37,7 @@
             android:name=".MainActivity"
             android:screenOrientation="portrait"
             android:exported="true"
+            android:configChanges="uiMode"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

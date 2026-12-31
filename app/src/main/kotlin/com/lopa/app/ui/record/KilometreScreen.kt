@@ -45,6 +45,7 @@ import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.motionAllowed
 import com.lopa.app.ui.parts.HugeFigure
+import com.lopa.app.ui.theme.DarkColors
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
 import kotlin.math.PI
@@ -186,7 +187,7 @@ private class Confetti(
 
 private val confetti =
   Random(4).let { random ->
-    val colors = listOf(Palette.cream, Palette.red, Palette.amber, Palette.walk)
+    val colors = listOf(Palette.cream, DarkColors.red, DarkColors.amber, Palette.walk)
     List(36) {
       Confetti(
         x = random.nextFloat() * 2 - 1,

@@ -79,7 +79,7 @@ import kotlinx.coroutines.launch
 internal fun TopRow(
   run: RunState,
   color: Color = Palette.text,
-  gps: Color = Palette.amber,
+  gps: Color = Palette.accent,
   @DrawableRes icon: Int = run.activity.icon,
   @StringRes label: Int = run.activity.label,
   middle: @Composable () -> Unit = {},
@@ -136,7 +136,7 @@ internal fun LockedPill() {
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(R.drawable.ic_lock, 20.dp, Palette.amber)
+    LopaIcon(R.drawable.ic_lock, 20.dp, Palette.accent)
     Text(
       stringResource(R.string.locked),
       color = Palette.text,
@@ -271,7 +271,7 @@ internal fun Controls(
     )
     Box(
       Modifier.size(96.dp)
-        .background(Palette.cream, CircleShape)
+        .background(Palette.strong, CircleShape)
         .pressable(onClick = onPause, shape = CircleShape),
       Alignment.Center,
     ) {
@@ -279,7 +279,7 @@ internal fun Controls(
         painterResource(R.drawable.ic_pause),
         stringResource(R.string.pause),
         Modifier.size(44.dp),
-        Palette.deep,
+        Palette.onStrong,
       )
     }
     RoundButton(
@@ -329,7 +329,7 @@ internal fun SlideToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier) 
     Box(
       Modifier.offset { IntOffset(moved.value.roundToInt(), 0) }
         .size(64.dp)
-        .background(Palette.cream, CircleShape)
+        .background(Palette.strong, CircleShape)
         .draggable(
           rememberDraggableState { delta ->
             scope.launch { moved.snapTo((moved.value + delta).coerceIn(0f, end)) }
@@ -346,7 +346,7 @@ internal fun SlideToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier) 
         ),
       Alignment.Center,
     ) {
-      LopaIcon(R.drawable.ic_lock, 24.dp, Palette.deep)
+      LopaIcon(R.drawable.ic_lock, 24.dp, Palette.onStrong)
     }
   }
 }
@@ -359,7 +359,7 @@ internal fun WeakSignal(modifier: Modifier = Modifier, glass: GlassSource? = nul
     Arrangement.spacedBy(16.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(R.drawable.ic_gps, 24.dp, Palette.amber)
+    LopaIcon(R.drawable.ic_gps, 24.dp, Palette.accent)
     Column {
       Text(
         stringResource(R.string.gps_weak),

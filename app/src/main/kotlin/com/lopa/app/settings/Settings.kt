@@ -25,6 +25,15 @@ enum class Purpose(val startsWith: ActivityType) {
   BOTH(ActivityType.RUN),
 }
 
+/** Whether the app is dark or light. */
+enum class Look {
+  DARK,
+  LIGHT,
+  PHONE;
+
+  fun isLight(phoneIsLight: Boolean): Boolean = this == LIGHT || (this == PHONE && phoneIsLight)
+}
+
 /** Choices that stay on this phone. */
 class Settings(context: Context) {
   private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -34,6 +43,16 @@ class Settings(context: Context) {
   val keepScreenOn = Choice("keepScreenOn", default = false)
   val tourSeen = Choice("tourSeen", default = false)
   val moveReminder = Choice("moveReminder", default = false)
+
+  private val looks =
+    MutableStateFlow(Look.entries.find { it.name == prefs.getString("look", null) } ?: Look.DARK)
+
+  val look: StateFlow<Look> = looks.asStateFlow()
+
+  fun show(look: Look) {
+    prefs.edit { putString("look", look.name) }
+    looks.value = look
+  }
 
   /** A name for this phone that says nothing about it. */
   val phone: String =

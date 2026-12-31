@@ -45,6 +45,19 @@ class SettingsTest {
   }
 
   @Test
+  fun theLookIsRemembered() {
+    assertEquals(Look.DARK, Settings(phone).look.value)
+    Settings(phone).show(Look.PHONE)
+    assertEquals(Look.PHONE, Settings(phone).look.value)
+  }
+
+  @Test
+  fun onlyOneLookFollowsThePhone() {
+    assertEquals(listOf(false, true, true), Look.entries.map { it.isLight(phoneIsLight = true) })
+    assertEquals(listOf(false, true, false), Look.entries.map { it.isLight(phoneIsLight = false) })
+  }
+
+  @Test
   fun whoeverUsedLopaBeforeIsNotAsked() {
     Settings(phone).tourSeen.set(true)
     assertFalse(Settings(phone).isNew())

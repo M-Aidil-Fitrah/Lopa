@@ -75,12 +75,12 @@ internal fun BestParts(recording: RecordingEntity, efforts: List<Effort>) {
           if (held) stringResource(R.string.record_new)
           else stringResource(R.string.record_stays, formatDuration(record.movingMs)),
           Modifier.weight(1f),
-          color = if (held) Palette.amber else Palette.textSecond,
+          color = if (held) Palette.accentText else Palette.textSecond,
           style = MaterialTheme.typography.bodyLarge,
         )
         Text(
           formatDuration(effort.movingMs),
-          color = if (held) Palette.amber else Palette.text,
+          color = if (held) Palette.accentText else Palette.text,
           style = Numbers.small,
         )
       }

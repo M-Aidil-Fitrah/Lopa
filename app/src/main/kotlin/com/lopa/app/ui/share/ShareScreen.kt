@@ -180,7 +180,7 @@ private fun ShareScreen(
   val scope = rememberCoroutineScope()
   var shown by rememberSaveable(stateSaver = choiceSaver) { mutableStateOf(ShareChoice()) }
   val page = pages[pager.currentPage.coerceAtMost(pages.lastIndex)]
-  val map = if (kinds.contains(Kind.MAP)) mapPicture(shareFrame(content.route), MAP_DENSITY) else null
+  val map = if (kinds.contains(Kind.MAP)) mapPicture(shareFrame(content.route), MAP_DENSITY, light = false) else null
   val card = cardOf(page, map)
   Column(Modifier.fillMaxSize().background(Palette.ground).navigationBarsPadding()) {
     ScreenTitle(
@@ -312,7 +312,7 @@ private fun AddPhoto(onAdd: () -> Unit) {
     Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally,
   ) {
-    LopaIcon(R.drawable.ic_add, 32.dp, Palette.amber)
+    LopaIcon(R.drawable.ic_add, 32.dp, Palette.accent)
     Text(
       stringResource(R.string.add_photo),
       color = Palette.text,
@@ -343,7 +343,7 @@ private fun Tick(text: String, on: Boolean, onChange: () -> Unit) {
     Arrangement.spacedBy(if (narrow) 4.dp else 6.dp),
     Alignment.CenterVertically,
   ) {
-    if (on) LopaIcon(R.drawable.ic_check, 16.dp, Palette.amber)
+    if (on) LopaIcon(R.drawable.ic_check, 16.dp, Palette.accent)
     Text(
       text,
       color = color,

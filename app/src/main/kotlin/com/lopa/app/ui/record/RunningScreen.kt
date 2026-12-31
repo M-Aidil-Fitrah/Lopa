@@ -374,7 +374,7 @@ private fun OffRoute(glass: GlassSource) {
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(R.drawable.ic_map, 20.dp, Palette.amber)
+    LopaIcon(R.drawable.ic_map, 20.dp, Palette.accent)
     Text(
       stringResource(R.string.off_route),
       color = Palette.text,

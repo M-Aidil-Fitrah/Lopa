@@ -13,6 +13,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,8 +56,8 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.has
-import org.maplibre.android.style.expressions.Expression.sum
 import org.maplibre.android.style.expressions.Expression.literal
+import org.maplibre.android.style.expressions.Expression.sum
 import org.maplibre.android.style.expressions.Expression.toColor
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
@@ -135,7 +136,8 @@ fun DrawnMap(
     return
   }
   val density = LocalDensity.current
-  val view = rememberMapView()
+  val light = Palette.isLight
+  val view = key(light) { rememberMapView() }
   var map by remember { mutableStateOf<Drawing?>(null) }
   val tapped by rememberUpdatedState(onTap)
   DisposableEffect(view) {
@@ -162,7 +164,7 @@ fun DrawnMap(
   BoxWithConstraints(modifier.background(Palette.mapLand)) {
     val width = maxWidth.value
     val height = maxHeight.value
-    AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = seen })
+    key(light) { AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = seen }) }
     LaunchedEffect(map, state.wish, width, height) {
       val wish = state.wish ?: return@LaunchedEffect
       map?.look(frameFor(wish, width, height, top, bottom), wish.glide && moves)

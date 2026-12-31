@@ -93,7 +93,7 @@ private fun LapRow(name: String, lap: Lap, fastest: Boolean) {
       textAlign = TextAlign.End,
       style = MaterialTheme.typography.bodyMedium,
     )
-    val color = if (fastest) Palette.amber else if (counts) Palette.text else Palette.textSecond
+    val color = if (fastest) Palette.accentText else if (counts) Palette.text else Palette.textSecond
     val style = if (counts) Numbers.small else MaterialTheme.typography.bodyMedium
     Text(
       formatDuration(lap.movingMs),

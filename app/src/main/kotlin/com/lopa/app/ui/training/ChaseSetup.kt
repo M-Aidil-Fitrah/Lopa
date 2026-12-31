@@ -216,7 +216,7 @@ private fun KiloCard(paceSecPerKm: Int) {
 }
 
 @Composable
-internal fun YouPill(modifier: Modifier = Modifier, back: Color = Palette.cream, color: Color = Palette.deep) {
+internal fun YouPill(modifier: Modifier = Modifier, back: Color = Palette.strong, color: Color = Palette.onStrong) {
   Box(
     modifier.height(32.dp).background(back, CircleShape).padding(horizontal = 12.dp),
     Alignment.Center,

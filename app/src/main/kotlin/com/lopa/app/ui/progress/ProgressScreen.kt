@@ -338,7 +338,7 @@ private fun Other(@DrawableRes icon: Int, title: String, value: String, onOpen: 
     Arrangement.spacedBy(14.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(icon, 24.dp, Palette.amber)
+    LopaIcon(icon, 24.dp, Palette.accent)
     Column(Modifier.weight(1f)) {
       Text(title, color = Palette.text, style = MaterialTheme.typography.titleMedium)
       Text(value, color = Palette.textSecond, style = MaterialTheme.typography.bodyMedium)
@@ -427,7 +427,7 @@ private fun Records(
         if (record != null) {
           Text(
             formatDuration(record.movingMs),
-            color = if (record == new) Palette.amber else Palette.text,
+            color = if (record == new) Palette.accentText else Palette.text,
             maxLines = 1,
             style = Numbers.medium,
           )

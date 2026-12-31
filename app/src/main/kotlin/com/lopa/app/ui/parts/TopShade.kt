@@ -25,9 +25,10 @@ fun TopShade(strength: DrawScope.() -> Float = { 1f }) {
   )
 }
 
-private val shade =
-  Brush.verticalGradient(
-    0f to Palette.ground,
-    .62f to Palette.ground.copy(alpha = .94f),
-    1f to Palette.ground.copy(alpha = 0f),
-  )
+private val shade
+  get() =
+    Brush.verticalGradient(
+      0f to Palette.ground,
+      .62f to Palette.ground.copy(alpha = .94f),
+      1f to Palette.ground.copy(alpha = 0f),
+    )

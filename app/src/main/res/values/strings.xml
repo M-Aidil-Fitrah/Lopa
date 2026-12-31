@@ -654,4 +654,9 @@
     <string name="on_foot">berjalan kaki</string>
     <string name="best_month">%1$s paling jauh, %2$s\u00A0km</string>
     <string name="share_recap">Bagikan rekap</string>
+
+    <string name="look">Tampilan</string>
+    <string name="look_dark">Gelap</string>
+    <string name="look_light">Terang</string>
+    <string name="look_phone">Ikuti HP</string>
 </resources>

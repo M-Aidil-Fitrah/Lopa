@@ -38,6 +38,7 @@ import com.lopa.app.route.RoutePoint
 import com.lopa.app.route.frameOf
 import com.lopa.app.route.lines
 import com.lopa.app.ui.kilo.drawMarker
+import com.lopa.app.ui.theme.Colors
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
 import kotlin.coroutines.resume
@@ -146,6 +147,7 @@ internal fun routeLines(
   width: Float,
   height: Float,
   activity: ActivityType,
+  colors: Colors = Palette.colors,
 ): List<RouteLine> {
   val piece = (route.size / PIECES).coerceAtLeast(1)
   var drawn = 0
@@ -159,7 +161,7 @@ internal fun routeLines(
     val pieces =
       (0 until spots.size step piece).map { from ->
         val part = spots.subList(from, minOf(from + piece, spots.lastIndex) + 1)
-        RouteLine(part, drawn + from, glow(activity, (drawn + from).toFloat() / route.size))
+        RouteLine(part, drawn + from, glow(activity, (drawn + from).toFloat() / route.size, colors))
       }
     drawn += spots.size
     pieces
@@ -169,10 +171,10 @@ internal fun routeLines(
 private const val PIECES = 40
 
 /** From dull to bright, for how far along or how often. */
-internal fun glow(activity: ActivityType, progress: Float): Color {
+internal fun glow(activity: ActivityType, progress: Float, of: Colors = Palette.colors): Color {
   val colors =
-    if (activity == ActivityType.RUN) listOf(Palette.slow, Palette.red, Palette.run, Palette.amber)
-    else listOf(lerp(Palette.mapLand, Palette.walk, .55f), Palette.walk)
+    if (activity == ActivityType.RUN) listOf(of.slow, of.red, Palette.run, of.amber)
+    else listOf(lerp(of.mapLand, Palette.walk, .55f), Palette.walk)
   val at = progress.coerceIn(0f, 1f) * (colors.size - 1)
   val index = at.toInt().coerceAtMost(colors.size - 2)
   return lerp(colors[index], colors[index + 1], at - index)
@@ -183,19 +185,28 @@ internal fun glow(activity: ActivityType, progress: Float): Color {
 internal fun mapPicture(
   frame: MapFrame,
   density: Float = LocalDensity.current.density,
+  light: Boolean = Palette.isLight,
 ): Bitmap? {
   if (LocalInspectionMode.current) return null
   val context = LocalContext.current
   val picture by
-    produceState(pictures[frame], frame, density) {
-      if (value == null) value = takePicture(context, frame, density)?.also { pictures.put(frame, it) }
+    produceState(pictures[frame to light], frame, density, light) {
+      value = pictures[frame to light]
+      if (value == null) {
+        value = takePicture(context, frame, density, light)?.also { pictures.put(frame to light, it) }
+      }
     }
   return picture
 }
 
-private suspend fun takePicture(context: Context, frame: MapFrame, density: Float): Bitmap? =
+private suspend fun takePicture(
+  context: Context,
+  frame: MapFrame,
+  density: Float,
+  light: Boolean,
+): Bitmap? =
   suspendCancellableCoroutine { waiting ->
-    val style = MapStyle.load(context)
+    val style = MapStyle.load(context, light)
     val camera =
       CameraPosition.Builder()
         .target(LatLng(frame.centreLat, frame.centreLon))
@@ -220,6 +231,6 @@ private suspend fun takePicture(context: Context, frame: MapFrame, density: Floa
 
 /** The last few pictures, so going back to a screen does not draw the map again. */
 private val pictures =
-  object : LruCache<MapFrame, Bitmap>(24 * 1024 * 1024) {
-    override fun sizeOf(key: MapFrame, value: Bitmap) = value.byteCount
+  object : LruCache<Pair<MapFrame, Boolean>, Bitmap>(24 * 1024 * 1024) {
+    override fun sizeOf(key: Pair<MapFrame, Boolean>, value: Bitmap) = value.byteCount
   }

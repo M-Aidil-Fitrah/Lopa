@@ -49,11 +49,11 @@ fun Segments(
       Modifier.offset(x = offset)
         .width(width)
         .fillMaxHeight()
-        .background(Palette.text, CircleShape)
+        .background(Palette.strong, CircleShape)
     )
     Row(Modifier.fillMaxSize()) {
       options.forEachIndexed { index, option ->
-        val color by animateColorAsState(if (index == picked) Palette.deep else Palette.text)
+        val color by animateColorAsState(if (index == picked) Palette.onStrong else Palette.text)
         Box(
           Modifier.weight(1f)
             .fillMaxHeight()

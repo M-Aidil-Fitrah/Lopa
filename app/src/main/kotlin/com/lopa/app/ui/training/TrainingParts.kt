@@ -181,7 +181,7 @@ private fun Step(@DrawableRes icon: Int, description: String, onStep: (() -> Uni
       painterResource(icon),
       description,
       Modifier.size(20.dp),
-      if (onStep != null) Palette.amber else Palette.lane,
+      if (onStep != null) Palette.accent else Palette.lane,
     )
   }
 }
@@ -206,7 +206,7 @@ internal fun ChoiceRow(
     Arrangement.spacedBy(14.dp),
     Alignment.CenterVertically,
   ) {
-    val ring by animateColorAsState(if (picked) Palette.amber else Palette.lane)
+    val ring by animateColorAsState(if (picked) Palette.accent else Palette.lane)
     val dot by animateDpAsState(if (picked) 7.dp else 1.dp)
     Spacer(Modifier.size(22.dp).border(if (picked) dot else 2.dp, ring, CircleShape))
     Column(Modifier.weight(1f)) {

@@ -74,6 +74,7 @@ import com.lopa.app.ui.parts.BigButton
 import com.lopa.app.ui.parts.ScreenTitle
 import com.lopa.app.ui.parts.TextLink
 import com.lopa.app.ui.recording.previewRun
+import com.lopa.app.ui.theme.DarkColors
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
@@ -223,7 +224,7 @@ private fun Result(text: String) {
   Text(
     text,
     Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
-    color = Palette.amber,
+    color = Palette.accentText,
     style = MaterialTheme.typography.titleMedium,
   )
 }
@@ -328,12 +329,12 @@ private fun Watch(last: RecordingEntity?) {
         ) {
           Text(
             formatPace(paceSecPerKm(last.distanceM, last.movingMs)),
-            color = Palette.text,
+            color = DarkColors.text,
             style = Numbers.large,
           )
           Text(
             "${formatDistanceKm(last.distanceM)} km",
-            color = Palette.amber,
+            color = DarkColors.accentText,
             style = MaterialTheme.typography.labelLarge,
           )
         }
@@ -364,7 +365,7 @@ private fun DrawScope.watch() =
     val inside = Path().apply { addRoundRect(face) }
     drawPath(inside, Palette.deep)
     clipPath(inside) {
-      val lanes = listOf(Palette.amber to 96f, Palette.run to 74f, Palette.red to 52f)
+      val lanes = listOf(DarkColors.amber to 96f, Palette.run to 74f, DarkColors.red to 52f)
       lanes.forEach { (color, radius) ->
         drawCircle(color, radius, Offset(100f, 324f), style = Stroke(18f))
       }

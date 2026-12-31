@@ -18,6 +18,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -126,7 +127,8 @@ fun LiveMap(
     return
   }
   val density = LocalDensity.current
-  val view = rememberMapView()
+  val light = Palette.isLight
+  val view = key(light) { rememberMapView() }
   var map by remember { mutableStateOf<RunnerMap?>(null) }
   val currentState by rememberUpdatedState(state)
   DisposableEffect(view, activity) {
@@ -150,7 +152,7 @@ fun LiveMap(
   val placed = map != null && (position ?: start) != null
   val seen by animateFloatAsState(if (placed) 1f else 0f, tween(300))
   Box(modifier.background(Palette.mapLand)) {
-    AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = seen })
+    key(light) { AndroidView({ view }, Modifier.fillMaxSize().graphicsLayer { alpha = seen }) }
   }
 
   LaunchedEffect(map, top, bottom) {
@@ -262,7 +264,7 @@ private class RunnerMap(
     style.addLayer(
       LineLayer("route planned line", plannedSource.id)
         .withProperties(
-          lineColor(Palette.cream.toArgb()),
+          lineColor(Palette.strong.toArgb()),
           lineOpacity(.55f),
           lineWidth(6f),
           lineCap(Property.LINE_CAP_ROUND),

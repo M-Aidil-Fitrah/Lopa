@@ -289,7 +289,7 @@ private fun Day(day: HistoryDay?, isToday: Boolean, modifier: Modifier) {
     val size = if (activity == null) 6.dp else lerp(16.dp, 36.dp, day.share)
     if (isToday) {
       val ring = if (activity == null) 24.dp else size + 8.dp
-      Box(Modifier.size(ring).border(2.dp, Palette.cream, CircleShape))
+      Box(Modifier.size(ring).border(2.dp, Palette.strong, CircleShape))
     }
     Box(
       Modifier.size(size).background(activity?.color ?: Palette.raised, CircleShape),
@@ -406,7 +406,7 @@ private fun Recording(
       if (record != null) {
         Text(
           stringResource(R.string.record_of, nameOf(record)),
-          color = Palette.amber,
+          color = Palette.accentText,
           style = MaterialTheme.typography.bodyMedium,
         )
       }

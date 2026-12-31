@@ -86,7 +86,7 @@ private fun Line(
     Arrangement.spacedBy(16.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(icon, 22.dp, Palette.amber)
+    LopaIcon(icon, 22.dp, Palette.accent)
     Column(Modifier.weight(1f)) {
       Text(
         title,
