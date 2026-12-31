@@ -214,6 +214,12 @@ interface RecordingDao {
 
   @Query("SELECT id, updatedAtMs, deletedAtMs FROM recording") suspend fun versions(): List<Version>
 
+  /** Finished recordings that have a moment in common with this time, also deleted ones. */
+  @Query(
+    "SELECT startedAtMs, endedAtMs, deletedAtMs FROM recording WHERE startedAtMs < :until AND endedAtMs > :from"
+  )
+  suspend fun during(from: Long, until: Long): List<Span>
+
   @Query("UPDATE recording SET syncedAtMs = :version WHERE id = :id")
   suspend fun markSent(id: String, version: Long)
 
@@ -249,3 +255,6 @@ interface RecordingDao {
 }
 
 data class Version(val id: String, val updatedAtMs: Long, val deletedAtMs: Long?)
+
+/** When a recording took place. */
+data class Span(val startedAtMs: Long, val endedAtMs: Long, val deletedAtMs: Long? = null)
