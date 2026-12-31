@@ -9,7 +9,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.lopa.app.R
 
-private val barlow =
+internal val barlow =
   FontFamily(
     Font(R.font.barlow_regular, FontWeight.Normal),
     Font(R.font.barlow_medium, FontWeight.Medium),

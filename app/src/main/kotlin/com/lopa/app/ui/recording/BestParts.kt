@@ -1,23 +1,19 @@
 package com.lopa.app.ui.recording
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,43 +24,21 @@ import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.formatDuration
 import com.lopa.app.progress.HeldRecord
 import com.lopa.app.progress.recordsOf
-import com.lopa.app.ui.kilo.Kilo
-import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.progress.nameOf
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
+import kotlinx.coroutines.flow.filter
 
 /** The record this run holds, with Kilo cheering for it. */
 @Composable
 internal fun RecordCard(record: HeldRecord) {
   val gainSec = record.beforeMs?.let { it / 1000 - record.movingMs / 1000 }?.toInt()
-  Box(
-    Modifier.fillMaxWidth()
-      .clip(RoundedCornerShape(28.dp))
-      .background(Palette.run)
-      .heightIn(min = 104.dp)
-  ) {
-    Column(
-      Modifier.align(Alignment.CenterStart).padding(start = 20.dp, end = 112.dp, top = 16.dp, bottom = 16.dp),
-      Arrangement.spacedBy(4.dp),
-    ) {
-      Text(
-        stringResource(R.string.record_time, nameOf(record.distance), formatDuration(record.movingMs)),
-        color = Palette.onBright,
-        style = MaterialTheme.typography.titleLarge,
-      )
-      Text(
-        if (gainSec == null) stringResource(R.string.first_over_distance)
-        else stringResource(R.string.faster_than_old_record, gainSec),
-        color = Palette.onBright,
-        style = MaterialTheme.typography.bodyMedium,
-      )
-    }
-    Kilo(
-      KiloPose.CHEERING,
-      Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 6.dp).size(110.dp),
-    )
-  }
+  CheerCard(
+    stringResource(R.string.record_time, nameOf(record.distance), formatDuration(record.movingMs)),
+    if (gainSec == null) stringResource(R.string.first_over_distance)
+    else stringResource(R.string.faster_than_old_record, gainSec),
+    Palette.run,
+  )
 }
 
 /** The fastest stretch of this run over every distance it reached, next to the record. */

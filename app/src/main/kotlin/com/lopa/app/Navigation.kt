@@ -26,6 +26,7 @@ import com.lopa.app.ui.route.RegularRouteRoute
 import com.lopa.app.ui.route.RoutesRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
+import com.lopa.app.ui.share.ShareRoute
 import com.lopa.app.ui.shoes.ShoeRoute
 import com.lopa.app.ui.training.DayGoalRoute
 import com.lopa.app.ui.training.PlanRoute
@@ -132,8 +133,11 @@ fun MainNavigation() {
             key.id,
             onBack = { screens.close(key) },
             onEdit = { screens.open(key, EditRecording(key.id)) },
+            onShare = { screens.open(key, ShareRecording(key.id)) },
+            onShoe = { screens.open(key, ShoeDetail(it)) },
           )
         }
+        entry<ShareRecording> { key -> ShareRoute(key.id, onClose = { screens.close(key) }) }
         entry<EditRecording> { key -> EditRoute(key.id, onBack = { screens.close(key) }) }
         entry<Preferences> { key ->
           SettingsRoute(

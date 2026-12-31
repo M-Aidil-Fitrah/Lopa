@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,10 +31,12 @@ import com.lopa.app.data.Edits
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.nameToSave
 import com.lopa.app.photo.Photo
+import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.parts.ActivitySwitch
 import com.lopa.app.ui.parts.BigButton
 import com.lopa.app.ui.parts.Labelled
 import com.lopa.app.ui.parts.ScreenTitle
+import com.lopa.app.ui.parts.TextLink
 import com.lopa.app.ui.photo.PhotosOf
 import com.lopa.app.ui.photo.rememberPhotoPicker
 import com.lopa.app.ui.shoes.ExtrasCard
@@ -59,6 +62,7 @@ fun EditRoute(id: String, onBack: () -> Unit) {
       onAddPhoto = rememberPhotoPicker(id),
       onDeletePhoto = { app.scope.launch { app.photos.delete(it.id) } },
       onBack = onBack,
+      onDelete = { app.scope.launch { app.store.delete(id) } },
       onSave = {
         scope.launch {
           app.store.edit(id, it)
@@ -77,6 +81,7 @@ private fun EditScreen(
   onAddPhoto: () -> Unit = {},
   onDeletePhoto: (Photo) -> Unit = {},
   onBack: () -> Unit = {},
+  onDelete: () -> Unit = {},
   onSave: (Edits) -> Unit = {},
 ) {
   var activity by rememberSaveable { mutableStateOf(recording.activity) }
@@ -84,6 +89,7 @@ private fun EditScreen(
   var feel by rememberSaveable { mutableStateOf(recording.feel) }
   var shoeId by rememberSaveable { mutableStateOf(recording.shoeId) }
   var hidesStart by rememberSaveable { mutableStateOf(recording.hidesStart) }
+  var deleting by rememberSaveable { mutableStateOf(false) }
   var picking by rememberSaveable { mutableStateOf(false) }
   val usual = usualName(activity, recording.startedAtMs)
   if (picking) {
@@ -119,12 +125,27 @@ private fun EditScreen(
       FeelPills(feel) { feel = it }
       Labelled(stringResource(R.string.photos)) { PhotosOf(photos, onAddPhoto, onDeletePhoto) }
       ExtrasCard(shoes, shoeId, { picking = true }, hidesStart) { hidesStart = it }
+      TextLink(
+        stringResource(R.string.delete_recording),
+        { deleting = true },
+        Modifier.align(Alignment.CenterHorizontally),
+        Palette.red,
+      )
     }
     BigButton(
       stringResource(R.string.save),
       { onSave(Edits(activity, nameToSave(name, usual), feel, shoeId, hidesStart)) },
       Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
       activity.color,
+    )
+  }
+  if (deleting) {
+    Confirm(
+      stringResource(R.string.delete_question, name ?: usual),
+      R.string.delete_warning,
+      R.string.delete,
+      { deleting = false },
+      onDelete,
     )
   }
 }

@@ -148,6 +148,12 @@ private inline fun DrawScope.inPose(x: Float, y: Float, crossinline draw: DrawSc
   scale(size.width / POSE_SIZE, Offset.Zero) { translate(x, y) { draw() } }
 }
 
+/** Draws Kilo into a square of [side] that starts at [at]. */
+internal fun DrawScope.drawKilo(pose: KiloPose, at: Offset, side: Float) =
+  translate(at.x, at.y) {
+    scale(side / POSE_SIZE, Offset.Zero) { translate(pose.x, pose.y) { drawKilo(pose.angles) } }
+  }
+
 /** Draws Kilo around the centre of the body, in the units of the design. */
 internal fun DrawScope.drawKilo(angles: Angles, blink: Float = 0f) {
   rotate(angles[BODY], Offset.Zero) {

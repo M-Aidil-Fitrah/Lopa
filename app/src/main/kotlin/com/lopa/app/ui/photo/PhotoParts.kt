@@ -220,10 +220,13 @@ internal fun PhotoViewer(
 
 /** The picture of a photo, read only as large as [side] needs. Null while it is read. */
 @Composable
-internal fun rememberPhoto(id: String, side: Dp): ImageBitmap? {
+internal fun rememberPhoto(id: String, side: Dp): ImageBitmap? =
+  rememberPhoto(id, with(LocalDensity.current) { side.roundToPx() })
+
+@Composable
+internal fun rememberPhoto(id: String, pixels: Int): ImageBitmap? {
   if (LocalInspectionMode.current) return remember(id) { previewPhoto(id) }
   val folder = (LocalContext.current.applicationContext as LopaApp).photoFolder
-  val pixels = with(LocalDensity.current) { side.roundToPx() }
   val picture by
     produceState<ImageBitmap?>(null, id, pixels) {
       value = withContext(Dispatchers.IO) { readPicture(folder.file(id), pixels) }

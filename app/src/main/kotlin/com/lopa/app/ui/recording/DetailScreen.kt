@@ -1,5 +1,8 @@
 package com.lopa.app.ui.recording
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -30,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,16 +67,22 @@ import com.lopa.app.history.SHORTEST_BAR
 import com.lopa.app.history.paceBars
 import com.lopa.app.photo.Photo
 import com.lopa.app.progress.recordsOf
+import com.lopa.app.record.rhythmOf
 import com.lopa.app.route.Moment
 import com.lopa.app.route.Padding
 import com.lopa.app.route.Replay
 import com.lopa.app.route.RoutePoint
+import com.lopa.app.share.fileName
+import com.lopa.app.share.shareable
+import com.lopa.app.share.writeGpx
+import com.lopa.app.steps.Streak
+import com.lopa.app.steps.streakOn
 import com.lopa.app.training.Chase
 import com.lopa.app.training.StepGoal
 import com.lopa.app.training.workoutOf
-import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.map.MapCredit
 import com.lopa.app.ui.map.RoutePicture
+import com.lopa.app.ui.parts.BigButton
 import com.lopa.app.ui.parts.Figure
 import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.RoundButton
@@ -85,31 +93,46 @@ import com.lopa.app.ui.parts.pressable
 import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.photo.PhotosOf
 import com.lopa.app.ui.record.resultOf
+import com.lopa.app.ui.shoes.ShoeCard
+import com.lopa.app.ui.shoes.WornShoe
+import com.lopa.app.ui.shoes.previewShoes
+import com.lopa.app.ui.shoes.rememberShoes
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
+import java.io.IOException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
-fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
+fun DetailRoute(
+  id: String,
+  onBack: () -> Unit,
+  onEdit: () -> Unit,
+  onShare: () -> Unit,
+  onShoe: (String) -> Unit,
+) {
   val app = LocalContext.current.applicationContext as LopaApp
-  val scope = rememberCoroutineScope()
   val photos by remember(id) { app.photos.of(id) }.collectAsStateWithLifecycle(emptyList())
   WithRecording(id, onGone = onBack) { recording ->
     val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
     val splits by produceState<List<Split>?>(null, id) { value = app.store.splits(id) }
     val laps by produceState(emptyList<Lap>(), id) { value = app.store.laps(id) }
     val replay by produceState<Replay?>(null, recording.distanceM) { value = app.store.replay(recording) }
+    val exportGpx = rememberGpxExport(recording, nameOf(recording))
     DetailScreen(
       recording,
       splits?.let { paceBars(it, recording.distanceM, recording.movingMs) }.orEmpty(),
@@ -119,10 +142,14 @@ fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
       splits.orEmpty(),
       replay,
       photos,
+      rememberShoes()?.find { it.shoe.id == recording.shoeId },
+      rememberStreak(recording),
       onDeletePhoto = { app.scope.launch { app.photos.delete(it.id) } },
       onBack = onBack,
       onEdit = onEdit,
-      onDelete = { scope.launch { app.store.delete(id) } },
+      onShare = onShare,
+      onShoe = onShoe,
+      onExport = exportGpx.takeIf { recording.pointCount > 0 },
     )
   }
 }
@@ -137,14 +164,18 @@ private fun DetailScreen(
   splits: List<Split> = emptyList(),
   replay: Replay? = null,
   photos: List<Photo> = emptyList(),
+  shoe: WornShoe? = null,
+  streak: Streak? = null,
   onDeletePhoto: (Photo) -> Unit = {},
   onBack: () -> Unit = {},
   onEdit: () -> Unit = {},
-  onDelete: () -> Unit = {},
+  onShare: () -> Unit = {},
+  onShoe: (String) -> Unit = {},
+  onExport: (() -> Unit)? = null,
 ) {
-  var confirming by rememberSaveable { mutableStateOf(false) }
   val again = rememberReplaying(replay)
   val name = nameOf(recording)
+  val rhythm = remember(recording) { rhythmOf(recording.rhythm, recording.movingMs) }
   val glass = rememberGlassSource()
   val scroll = rememberScrollState()
   Box(Modifier.fillMaxSize()) {
@@ -175,10 +206,21 @@ private fun DetailScreen(
         )
         if (photos.isNotEmpty()) PhotosOf(photos, null, onDeletePhoto)
         recordsOf(efforts, recording.id).firstOrNull()?.let { RecordCard(it) }
+        streak?.let { StreakCard(it, dateOf(recording)) }
+        if (recording.activity == ActivityType.WALK) {
+          rhythm?.let { RhythmCard(it, recording.steps, recording.movingMs) }
+        }
         if (laps.isNotEmpty()) LapsCard(laps)
         if (bars.any { it.km != null }) PaceChart(bars, recording.activity)
         if (efforts.any { it.recordingId == recording.id }) BestParts(recording, efforts)
         More(recording, splits)
+        shoe?.let { ShoeCard(it) { onShoe(it.shoe.id) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+          onExport?.let {
+            BigButton(stringResource(R.string.export_gpx), it, Modifier.weight(1f), Palette.raised, height = 56.dp)
+          }
+          BigButton(stringResource(R.string.share), onShare, Modifier.weight(1f), recording.activity.color, height = 56.dp)
+        }
       }
     }
     // The map may lie under the clock, the words below it may not.
@@ -190,24 +232,63 @@ private fun DetailScreen(
       RoundButton(R.drawable.ic_back, stringResource(R.string.back), onBack, glass = glass)
       Spacer(Modifier.weight(1f))
       RoundButton(R.drawable.ic_edit, stringResource(R.string.edit), onEdit, glass = glass)
-      RoundButton(
-        R.drawable.ic_delete,
-        stringResource(R.string.delete),
-        { confirming = true },
-        glass = glass,
-      )
+      RoundButton(R.drawable.ic_share, stringResource(R.string.share), onShare, glass = glass)
     }
   }
-  if (confirming) {
-    Confirm(
-      title = stringResource(R.string.delete_question, name),
-      text = R.string.delete_warning,
-      action = R.string.delete,
-      onDismiss = { confirming = false },
-      onConfirm = onDelete,
-    )
+}
+
+private fun dateOf(recording: RecordingEntity): LocalDate =
+  Instant.ofEpochMilli(recording.startedAtMs).atZone(ZoneId.systemDefault()).toLocalDate()
+
+/** The streak a walk belongs to. Null for a run, and when it is no streak yet. */
+@Composable
+private fun rememberStreak(recording: RecordingEntity): Streak? {
+  if (recording.activity == ActivityType.RUN) return null
+  val app = LocalContext.current.applicationContext as LopaApp
+  val days by app.dailySteps.days.days.collectAsStateWithLifecycle(null)
+  val goal by app.dailySteps.days.goal.collectAsStateWithLifecycle(null)
+  val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
+  return remember(recording, days, goal, recordings) {
+    streakOn(
+        dateOf(recording),
+        days ?: return@remember null,
+        recordings ?: return@remember null,
+        goal ?: return@remember null,
+        ZoneId.systemDefault(),
+      )
+      ?.takeIf { it.days > 1 }
   }
 }
+
+/** Asks where to keep the way as a file, and writes it there. */
+@Composable
+private fun rememberGpxExport(recording: RecordingEntity, name: String): () -> Unit {
+  val context = LocalContext.current
+  val app = context.applicationContext as LopaApp
+  val save =
+    rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(GPX)) { uri ->
+      if (uri == null) return@rememberLauncherForActivityResult
+      app.scope.launch {
+        val points = shareable(recording, app.store.points(recording.id))
+        val done =
+          withContext(Dispatchers.IO) {
+            try {
+              // "wt" empties a file that is written over.
+              context.contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use {
+                writeGpx(it, recording, name, points)
+              } != null
+            } catch (_: IOException) {
+              false
+            }
+          }
+        val said = if (done) R.string.gpx_saved else R.string.gpx_failed
+        Toast.makeText(app, said, Toast.LENGTH_LONG).show()
+      }
+    }
+  return { save.launch("${fileName(dateOf(recording), name)}.gpx") }
+}
+
+private const val GPX = "application/gpx+xml"
 
 /** Runs the recording again in a few seconds. */
 @Stable
@@ -470,10 +551,10 @@ private fun DetailPreview() = LopaTheme {
       Effort("1", RaceDistance.FIVE_KM, 1_560_000, 2),
     )
   val run = previewRun.copy(endedAtMs = previewRun.startedAtMs + previewRun.movingMs + 87_000)
-  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts, previewLaps, splits, previewReplay)
+  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts, previewLaps, splits, previewReplay, shoe = previewShoes[1], onExport = {})
 }
 
-@Preview(name = "detail jalan", widthDp = 412, heightDp = 915)
+@Preview(name = "detail jalan", widthDp = 412, heightDp = 1500)
 @Composable
 private fun WalkDetailPreview() = LopaTheme {
   val walk =
@@ -484,7 +565,15 @@ private fun WalkDetailPreview() = LopaTheme {
       steps = 18_240,
       feel = null,
     )
-  DetailScreen(walk, paceBars(emptyList(), walk.distanceM, walk.movingMs), previewRoute)
+  val rhythm = List(155) { 104 + (14 * kotlin.math.sin(it / 50.0)).toInt() }.joinToString(",")
+  DetailScreen(
+    walk.copy(rhythm = rhythm),
+    paceBars(emptyList(), walk.distanceM, walk.movingMs),
+    previewRoute,
+    shoe = previewShoes[0],
+    streak = Streak(6, LocalDate.of(2026, 10, 12), 9),
+    onExport = {},
+  )
 }
 
 /** A lap around a park. */

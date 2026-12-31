@@ -102,6 +102,14 @@ internal fun ShoeRow(worn: WornShoe, onOpen: () -> Unit) {
   }
 }
 
+/** The shoes of a recording, in a card of their own. */
+@Composable
+internal fun ShoeCard(worn: WornShoe, onOpen: () -> Unit) {
+  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.surface)) {
+    Open(R.drawable.ic_run, worn.shoe.name, wearOf(worn), onOpen)
+  }
+}
+
 @Composable
 internal fun WearBar(worn: WornShoe) {
   Box(Modifier.fillMaxWidth().height(8.dp).background(Palette.raised, CircleShape)) {

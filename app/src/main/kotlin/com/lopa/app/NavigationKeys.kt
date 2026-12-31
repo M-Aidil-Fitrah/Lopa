@@ -32,6 +32,9 @@ import kotlinx.serialization.Serializable
 
 @Serializable data class RecordingDetail(val id: String) : NavKey
 
+/** Makes a picture of a recording for others. */
+@Serializable data class ShareRecording(val id: String) : NavKey
+
 @Serializable data class EditRecording(val id: String) : NavKey
 
 /** A time over [distance], or over a distance that has no goal yet. */

@@ -15,6 +15,12 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    // Instagram only takes a story from an app that Facebook knows.
+    resValue(
+      "string",
+      "facebook_app_id",
+      providers.gradleProperty("lopa.facebookAppId").getOrElse(""),
+    )
     // The map has native code. Every phone that runs Android 10 or later well is 64-bit ARM.
     ndk { abiFilters += "arm64-v8a" }
   }
@@ -47,6 +53,7 @@ android {
     compose = true
     aidl = false
     buildConfig = false
+    resValues = true
     shaders = false
   }
 

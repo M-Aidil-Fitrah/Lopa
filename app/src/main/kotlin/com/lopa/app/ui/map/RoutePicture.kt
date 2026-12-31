@@ -116,7 +116,7 @@ fun RouteShape(route: List<RoutePoint>, activity: ActivityType, size: Dp) {
 }
 
 /** A piece of the route through [spots], of which the first one is number [from] of the route. */
-private class RouteLine(val spots: List<Offset>, val from: Int, val color: Color) {
+internal class RouteLine(val spots: List<Offset>, val from: Int, val color: Color) {
   private val path = pathOf(spots)
 
   fun draw(scope: DrawScope, width: Float, alpha: Float = 1f) = scope.line(path, width, alpha)
@@ -140,7 +140,7 @@ private fun pathOf(spots: List<Offset>) =
 private const val NOT_YET = .28f
 
 /** The route in short pieces that glow up from the start to the end. */
-private fun routeLines(
+internal fun routeLines(
   route: List<RoutePoint>,
   frame: MapFrame,
   width: Float,
@@ -180,10 +180,12 @@ internal fun glow(activity: ActivityType, progress: Float): Color {
 
 /** The map behind the route. Null while it loads, and when it cannot load without internet. */
 @Composable
-private fun mapPicture(frame: MapFrame): Bitmap? {
+internal fun mapPicture(
+  frame: MapFrame,
+  density: Float = LocalDensity.current.density,
+): Bitmap? {
   if (LocalInspectionMode.current) return null
   val context = LocalContext.current
-  val density = LocalDensity.current.density
   val picture by
     produceState(pictures[frame], frame, density) {
       if (value == null) value = takePicture(context, frame, density)?.also { pictures.put(frame, it) }
