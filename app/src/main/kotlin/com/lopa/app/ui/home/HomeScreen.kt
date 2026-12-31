@@ -57,6 +57,7 @@ import com.lopa.app.format.formatPace
 import com.lopa.app.format.formatRoundKm
 import com.lopa.app.format.formatRowDate
 import com.lopa.app.format.formatShortKm
+import com.lopa.app.format.monday
 import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.format.weekdays
 import com.lopa.app.history.HistoryDay
@@ -70,6 +71,10 @@ import com.lopa.app.progress.newRecord
 import com.lopa.app.progress.progressOf
 import com.lopa.app.route.Padding
 import com.lopa.app.route.RoutePoint
+import com.lopa.app.training.TrainingPlan
+import com.lopa.app.training.hardDone
+import com.lopa.app.training.nextSession
+import com.lopa.app.training.planWeek
 import com.lopa.app.ui.Arriving
 import com.lopa.app.ui.MainScreen
 import com.lopa.app.ui.kilo.Kilo
@@ -96,8 +101,10 @@ import com.lopa.app.ui.tour.Tour
 import com.lopa.app.ui.tour.TourPlaces
 import com.lopa.app.ui.tour.TourStop
 import com.lopa.app.ui.tour.tourStop
+import com.lopa.app.ui.training.NextSession
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun HomeRoute(
@@ -107,11 +114,13 @@ fun HomeRoute(
   onOpenSettings: () -> Unit,
   onGoal: (RaceDistance?) -> Unit,
   onWeekGoal: () -> Unit,
+  onTraining: () -> Unit,
 ) {
   val app = LocalContext.current.applicationContext as LopaApp
   val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
   val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
   val goals by app.goals.times.collectAsStateWithLifecycle(emptyList())
+  val plan by app.plans.plan.collectAsStateWithLifecycle(null)
   val weekGoal by app.goals.week.collectAsStateWithLifecycle(WeekGoal())
   var today by remember { mutableStateOf(LocalDate.now()) }
   LifecycleResumeEffect(Unit) {
@@ -125,11 +134,13 @@ fun HomeRoute(
     efforts,
     goals.firstOrNull(),
     weekGoal,
+    plan,
     onPick = onPick,
     onOpen = onOpen,
     onOpenSettings = onOpenSettings,
     onGoal = onGoal,
     onWeekGoal = onWeekGoal,
+    onTraining = onTraining,
   )
 }
 
@@ -141,16 +152,29 @@ private fun HomeScreen(
   efforts: List<Effort> = emptyList(),
   goal: TimeGoal? = null,
   weekGoal: WeekGoal = WeekGoal(),
+  plan: TrainingPlan? = null,
   routeOf: @Composable (String) -> List<RoutePoint>? = { rememberRoute(it) },
   onPick: (ActivityType) -> Unit = {},
   onOpen: (String) -> Unit = {},
   onOpenSettings: () -> Unit = {},
   onGoal: (RaceDistance?) -> Unit = {},
   onWeekGoal: () -> Unit = {},
+  onTraining: () -> Unit = {},
 ) {
   val zone = ZoneId.systemDefault()
   val week =
     remember(recordings, today, weekGoal) { weekOf(recordings.orEmpty(), today, zone, weekGoal) }
+  // The plan is about running, so it only shows among the runs.
+  val plan = plan.takeIf { activity == ActivityType.RUN }
+  val next =
+    remember(plan, recordings, today) { plan?.let { nextSession(it, recordings.orEmpty(), today, zone) } }
+  val training =
+    remember(plan, recordings, today) {
+      plan
+        ?.let { planWeek(it, recordings.orEmpty(), today, zone) }
+        ?.takeIf { it.isNotEmpty() }
+        ?.let(::hardDone)
+    }
   Column(
     Modifier.fillMaxSize()
       .background(Palette.ground)
@@ -177,10 +201,13 @@ private fun HomeScreen(
           onClick = onWeekGoal,
         )
     ) {
-      WeekArcs(week, activity)
-      Legend(week, activity)
+      WeekArcs(week, activity, training)
+      Legend(week, activity, training)
     }
     Days(week.days, today)
+    if (next != null) {
+      NextSession(next, today, Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp), onTraining)
+    }
     val latest = recordings?.firstOrNull()
     if (latest != null) Latest(latest, today, zone, routeOf(latest.id)) { onOpen(latest.id) }
     else if (recordings != null) NothingYet()
@@ -201,7 +228,7 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun Legend(week: Week, activity: ActivityType) {
+private fun Legend(week: Week, activity: ActivityType, training: Pair<Int, Int>?) {
   val other = if (activity == ActivityType.RUN) ActivityType.WALK else ActivityType.RUN
   val otherKm = formatShortKm(week.now.distanceM(other))
   val otherGoal = week.goalM(other)
@@ -226,8 +253,9 @@ private fun Legend(week: Week, activity: ActivityType) {
     )
     LegendItem(
       Palette.red,
-      stringResource(R.string.active_days),
-      stringResource(R.string.days_of_seven, week.activeDays),
+      stringResource(if (training == null) R.string.active_days else R.string.training),
+      if (training == null) stringResource(R.string.days_of_seven, week.activeDays)
+      else stringResource(R.string.done_of, training.first, training.second),
       Modifier.weight(1f),
     )
   }
@@ -428,6 +456,14 @@ private fun HomePreview() = LopaTheme {
       previewToday,
       ActivityType.RUN,
       weekGoal = WeekGoal(20_000, 6_000, 9_000_000),
+      plan =
+        TrainingPlan(
+          RaceDistance.FIVE_KM,
+          1_500_000,
+          1_560_000,
+          previewToday.minusWeeks(2).monday().toEpochDay(),
+          7_000,
+        ),
       routeOf = { previewRoute },
     )
   }

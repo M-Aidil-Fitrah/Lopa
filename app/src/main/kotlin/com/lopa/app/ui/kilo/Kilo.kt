@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import com.lopa.app.data.ActivityType
 import com.lopa.app.ui.kilo.Joint.*
+import com.lopa.app.training.WarmUpMove
 import com.lopa.app.ui.motionAllowed
 import com.lopa.app.ui.theme.Palette
 import kotlinx.coroutines.delay
@@ -83,19 +84,35 @@ fun Kilo(pose: KiloPose, modifier: Modifier = Modifier) {
 fun MovingKilo(activity: ActivityType, modifier: Modifier = Modifier, moving: Boolean = true) {
   val run = if (activity == ActivityType.RUN) 1f else 0f
   val strideMs = if (activity == ActivityType.RUN) RUN_STRIDE_MS else WALK_STRIDE_MS
+  LoopingKilo(strideMs, modifier, moving) { goForward(it, run) }
+}
+
+/** Kilo showing how a warm-up move goes. */
+@Composable
+fun WarmingKilo(move: WarmUpMove, modifier: Modifier = Modifier, moving: Boolean = true) =
+  LoopingKilo(move.loopMs, modifier, moving) { warmUp(move, it) }
+
+/** [pose] sets the joints for a moment of the loop, and returns how high the body is. */
+@Composable
+private fun LoopingKilo(
+  loopMs: Int,
+  modifier: Modifier,
+  moving: Boolean,
+  pose: Angles.(phase: Float) -> Float,
+) {
   val animated = moving && motionAllowed()
   var phase by remember { mutableFloatStateOf(RESTING_PHASE) }
   // Thirty frames a second are enough for the legs, and save battery during a long run.
-  LaunchedEffect(animated, strideMs) {
+  LaunchedEffect(animated, loopMs) {
     while (animated) {
       delay(FRAME_MS)
-      phase = (phase + FRAME_MS.toFloat() / strideMs) % 1f
+      phase = (phase + FRAME_MS.toFloat() / loopMs) % 1f
     }
   }
   val angles = remember { anglesOf() }
   Spacer(
     modifier.aspectRatio(1f).drawBehind {
-      val height = angles.goForward(phase, run)
+      val height = angles.pose(phase)
       inPose(110f, GROUND - height) { drawKilo(angles) }
     }
   )

@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,6 +44,7 @@ import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Effort
+import com.lopa.app.data.Lap
 import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.data.Split
@@ -58,6 +60,9 @@ import com.lopa.app.history.paceBars
 import com.lopa.app.progress.recordsOf
 import com.lopa.app.route.Padding
 import com.lopa.app.route.RoutePoint
+import com.lopa.app.training.Chase
+import com.lopa.app.training.StepGoal
+import com.lopa.app.training.workoutOf
 import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.map.MapCredit
 import com.lopa.app.ui.map.RoutePicture
@@ -66,12 +71,15 @@ import com.lopa.app.ui.parts.RoundButton
 import com.lopa.app.ui.parts.TopShade
 import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.rememberGlassSource
+import com.lopa.app.ui.record.resultOf
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 @Composable
@@ -81,11 +89,14 @@ fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
   WithRecording(id, onGone = onBack) { recording ->
     val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
     val splits by produceState<List<Split>?>(null, id) { value = app.store.splits(id) }
+    val laps by produceState(emptyList<Lap>(), id) { value = app.store.laps(id) }
     DetailScreen(
       recording,
       splits?.let { paceBars(it, recording.distanceM, recording.movingMs) }.orEmpty(),
       rememberRoute(id),
       efforts,
+      laps,
+      splits.orEmpty(),
       onBack = onBack,
       onEdit = onEdit,
       onDelete = { scope.launch { app.store.delete(id) } },
@@ -99,6 +110,8 @@ private fun DetailScreen(
   bars: List<PaceBar>,
   route: List<RoutePoint>?,
   efforts: List<Effort> = emptyList(),
+  laps: List<Lap> = emptyList(),
+  splits: List<Split> = emptyList(),
   onBack: () -> Unit = {},
   onEdit: () -> Unit = {},
   onDelete: () -> Unit = {},
@@ -130,9 +143,10 @@ private fun DetailScreen(
         }
         Totals(recording)
         recordsOf(efforts, recording.id).firstOrNull()?.let { RecordCard(it) }
+        if (laps.isNotEmpty()) LapsCard(laps)
         if (bars.any { it.km != null }) PaceChart(bars, recording.activity)
         if (efforts.any { it.recordingId == recording.id }) BestParts(recording, efforts)
-        More(recording)
+        More(recording, splits)
       }
     }
     // The map may lie under the clock, the words below it may not.
@@ -282,9 +296,29 @@ private fun paceColor(bar: PaceBar, activity: ActivityType): Color {
   return if (bar.fill == 1f) activity.color else lerp(slowest, activity.color, share * .7f)
 }
 
+/** What was set up before the start, and how it ended. */
+@Composable
+private fun workoutResult(recording: RecordingEntity, splits: List<Split>): Pair<String, String>? =
+  when (val workout = remember(recording.workout) { workoutOf(recording.workout) }) {
+    is Chase ->
+      stringResource(R.string.chase_kilo) to
+        (workout.finishMs(splits)?.let { resultOf(workout, it) }
+          ?: stringResource(
+            R.string.not_finished,
+            stringResource(R.string.kilometres, "${workout.distanceM / 1_000}"),
+          ))
+    is StepGoal ->
+      stringResource(R.string.target) to
+        stringResource(
+          if (recording.steps >= workout.steps) R.string.goal_met else R.string.steps_value,
+          formatCount(workout.steps),
+        )
+    else -> null
+  }
+
 /** Things to look up now and then. */
 @Composable
-private fun More(recording: RecordingEntity) {
+private fun More(recording: RecordingEntity, splits: List<Split>) {
   val steps = stringResource(R.string.steps) to formatCount(recording.steps)
   val feel = recording.feel?.let { stringResource(R.string.feel) to stringResource(labelOf(it)) }
   val gps =
@@ -294,7 +328,13 @@ private fun More(recording: RecordingEntity) {
         formatCount(recording.pointCount),
         recording.longestGapMs / 1000,
       )
-  val rows = listOfNotNull(steps.takeIf { recording.activity == ActivityType.RUN }, feel, gps)
+  val rows = 
+    listOfNotNull(
+      steps.takeIf { recording.activity == ActivityType.RUN },
+      workoutResult(recording, splits),
+      feel,
+      gps,
+    )
   Column(
     Modifier.fillMaxWidth()
       .background(Palette.surface, RoundedCornerShape(28.dp))
@@ -318,7 +358,7 @@ private fun More(recording: RecordingEntity) {
   }
 }
 
-@Preview(name = "detail", widthDp = 412, heightDp = 1600)
+@Preview(name = "detail", widthDp = 412, heightDp = 2100)
 @Composable
 private fun DetailPreview() = LopaTheme {
   val splits =
@@ -331,7 +371,7 @@ private fun DetailPreview() = LopaTheme {
       Effort("1", RaceDistance.FIVE_KM, 1_560_000, 2),
     )
   val run = previewRun.copy(endedAtMs = previewRun.startedAtMs + previewRun.movingMs + 87_000)
-  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts)
+  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts, previewLaps, splits)
 }
 
 @Preview(name = "detail jalan", widthDp = 412, heightDp = 915)

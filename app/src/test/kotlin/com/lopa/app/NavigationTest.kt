@@ -2,6 +2,8 @@ package com.lopa.app
 
 import androidx.navigation3.runtime.NavKey
 import com.lopa.app.data.RaceDistance
+import com.lopa.app.training.Chase
+import com.lopa.app.training.Intervals
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -40,15 +42,24 @@ class NavigationTest {
   fun aRunningRecordingComesToTheFrontOnce() {
     screens.showRecording()
     screens.showRecording()
-    assertEquals(listOf(Main, Record), screens)
+    assertEquals(listOf(Main, Record()), screens)
   }
 
   @Test
   fun finishingLeadsToSavingInsteadOfBackToTheRecording() {
-    val screens = mutableListOf<NavKey>(Main, Record)
+    val screens = mutableListOf<NavKey>(Main, Record(Chase(300, 5_000)))
     screens.showSaving("a")
     screens.showSaving("a")
     assertEquals(listOf(Main, save), screens)
+  }
+
+  @Test
+  fun aWorkoutStaysOpenWhileItRuns() {
+    val workout = Record(Intervals())
+    val screens = mutableListOf<NavKey>(Main, workout)
+    screens.showRecording()
+    assertEquals(listOf(Main, workout), screens)
+    assertEquals(workout, Json.decodeFromString<Record>(Json.encodeToString(workout)))
   }
 
   /** Android can stop the app in the background and open the same screen again. */

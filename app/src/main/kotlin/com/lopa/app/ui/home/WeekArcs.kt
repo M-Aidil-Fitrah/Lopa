@@ -68,7 +68,12 @@ import kotlinx.coroutines.launch
 
 /** This week as a running track seen from above. Kilo is as far along the outer lane as you are. */
 @Composable
-fun WeekArcs(week: Week, activity: ActivityType, modifier: Modifier = Modifier) {
+fun WeekArcs(
+  week: Week,
+  activity: ActivityType,
+  training: Pair<Int, Int>? = null,
+  modifier: Modifier = Modifier,
+) {
   val other = if (activity == ActivityType.RUN) ActivityType.WALK else ActivityType.RUN
   val main = remember { Animatable(0f) }
   val stand = remember { Animatable(1f) }
@@ -88,7 +93,8 @@ fun WeekArcs(week: Week, activity: ActivityType, modifier: Modifier = Modifier) 
   }
   val secondFill by animateFloatAsState(week.fill(other), tween(900, 80, Arriving))
   val timeFill by animateFloatAsState(week.timeFill, tween(900, 140, Arriving))
-  val daysFill by animateFloatAsState(week.activeDays / 7f, tween(900, 200, Arriving))
+  val daysShare = training?.let { it.first.toFloat() / it.second } ?: (week.activeDays / 7f)
+  val daysFill by animateFloatAsState(daysShare, tween(900, 200, Arriving))
   val mainColor by animateColorAsState(activity.color, tween(300))
   val otherColor by animateColorAsState(other.color, tween(300))
   val flag = painterResource(R.drawable.ic_flag)

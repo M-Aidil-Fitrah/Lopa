@@ -10,7 +10,9 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import com.lopa.app.data.ActivityType
 import com.lopa.app.record.RunStatus
+import com.lopa.app.training.SessionKind
 import com.lopa.app.ui.MainRoute
 import com.lopa.app.ui.progress.GoalRoute
 import com.lopa.app.ui.purpose.PurposeRoute
@@ -20,6 +22,7 @@ import com.lopa.app.ui.recording.EditRoute
 import com.lopa.app.ui.recording.SaveRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
+import com.lopa.app.ui.training.PlanRoute
 
 @Composable
 fun MainNavigation() {
@@ -28,7 +31,7 @@ fun MainNavigation() {
   val running = run.status != RunStatus.IDLE
   val first = remember {
     when {
-      running -> arrayOf(Main, Record)
+      running -> arrayOf(Main, Record())
       app.settings.isNew() -> arrayOf<NavKey>(ChoosePurpose)
       else -> arrayOf<NavKey>(Main)
     }
@@ -51,11 +54,12 @@ fun MainNavigation() {
       entryProvider {
         entry<Main> { key ->
           MainRoute(
-            onRecord = { screens.open(key, Record) },
+            onRecord = { screens.open(key, Record()) },
             onOpen = { id -> screens.open(key, RecordingDetail(id)) },
             onOpenSettings = { screens.open(key, Preferences) },
             onGoal = { screens.open(key, EditTimeGoal(it)) },
             onWeekGoal = { screens.open(key, EditWeekGoal) },
+            onTraining = { screens.open(key, Training) },
           )
         }
         entry<ChoosePurpose> { key ->
@@ -65,7 +69,18 @@ fun MainNavigation() {
           GoalRoute(key.distance, weekly = false, onClose = { screens.close(key) })
         }
         entry<EditWeekGoal> { key -> GoalRoute(null, weekly = true, onClose = { screens.close(key) }) }
-        entry<Record> { key -> RecordRoute(onClose = { screens.close(key) }) }
+        entry<Record> { key -> RecordRoute(key.workout, onClose = { screens.close(key) }) }
+        entry<Training> { key ->
+          PlanRoute(
+            onStart = {
+              app.settings.pick(if (it.kind == SessionKind.WALK) ActivityType.WALK else ActivityType.RUN)
+              screens.open(key, Record(it.workout))
+            },
+            onOpen = { screens.open(key, RecordingDetail(it)) },
+            onGoal = { screens.open(key, EditTimeGoal(null)) },
+            onBack = { screens.close(key) },
+          )
+        }
         entry<SaveRecording> { key ->
           SaveRoute(
             key.id,
@@ -109,12 +124,12 @@ internal fun MutableList<NavKey>.replace(screen: NavKey, with: NavKey) {
 
 /** A recording that runs is the only thing that matters, whatever was open before. */
 internal fun MutableList<NavKey>.showRecording() {
-  if (last() == Record) return
+  if (last() is Record) return
   while (size > 1) removeAt(lastIndex)
-  add(Record)
+  add(Record())
 }
 
 internal fun MutableList<NavKey>.showSaving(id: String) {
-  remove(Record)
+  removeAll { it is Record }
   if (last() != SaveRecording(id)) add(SaveRecording(id))
 }

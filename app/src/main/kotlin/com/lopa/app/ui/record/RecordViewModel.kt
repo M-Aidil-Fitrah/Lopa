@@ -9,6 +9,7 @@ import com.lopa.app.data.checkpoint
 import com.lopa.app.record.RecordingSession
 import com.lopa.app.record.RunState
 import com.lopa.app.record.RunStatus
+import com.lopa.app.training.Workout
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +28,7 @@ data class RecordUiState(
 class RecordViewModel(
   private val store: RecordingStore,
   private val session: RecordingSession,
-  private val startRecording: (ActivityType, String?) -> Unit,
+  private val startRecording: (ActivityType, String?, Workout?) -> Unit,
 ) : ViewModel() {
   private class Interrupted(val recording: RecordingEntity?)
 
@@ -48,11 +49,11 @@ class RecordViewModel(
     }
   }
 
-  fun start(activity: ActivityType) = startRecording(activity, null)
+  fun start(activity: ActivityType, workout: Workout?) = startRecording(activity, null, workout)
 
   fun continueUnfinished() {
     val recording = ui.value.unfinished ?: return
-    startRecording(recording.activity, recording.id)
+    startRecording(recording.activity, recording.id, null)
   }
 
   fun keepUnfinished() = settle { recording ->

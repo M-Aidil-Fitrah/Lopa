@@ -2,6 +2,7 @@ package com.lopa.app
 
 import androidx.navigation3.runtime.NavKey
 import com.lopa.app.data.RaceDistance
+import com.lopa.app.training.Workout
 import kotlinx.serialization.Serializable
 
 /** The tabs. */
@@ -10,7 +11,11 @@ import kotlinx.serialization.Serializable
 /** What someone wants from Lopa. */
 @Serializable data object ChoosePurpose : NavKey
 
-@Serializable data object Record : NavKey
+/** Recording, with a [workout] from the plan or none yet. */
+@Serializable data class Record(val workout: Workout? = null) : NavKey
+
+/** The plan of eight weeks. */
+@Serializable data object Training : NavKey
 
 @Serializable data class SaveRecording(val id: String) : NavKey
 

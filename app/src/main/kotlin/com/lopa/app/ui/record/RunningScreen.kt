@@ -54,6 +54,9 @@ import com.lopa.app.record.GpsSignal
 import com.lopa.app.record.RunState
 import com.lopa.app.record.RunStatus
 import com.lopa.app.route.RoutePoint
+import com.lopa.app.training.Chase
+import com.lopa.app.training.Intervals
+import com.lopa.app.training.StepGoal
 import com.lopa.app.ui.kilo.MovingKilo
 import com.lopa.app.ui.map.LiveMap
 import com.lopa.app.ui.map.LiveMapState
@@ -75,6 +78,8 @@ import kotlinx.coroutines.delay
 
 private enum class Face {
   NUMBERS,
+  INTERVAL,
+  CHASE,
   MAP,
   KILOMETRE,
   PAUSED,
@@ -94,11 +99,14 @@ internal fun RunningScreen(
   var onMap by rememberSaveable { mutableStateOf(false) }
   var locked by rememberSaveable { mutableStateOf(false) }
   val cheering = rememberCheering(run)
+  val chase = (run.workout as? Chase)?.takeIf { it.finishMs(run.splits) == null }
   val face =
     when {
       run.status != RunStatus.RECORDING -> Face.PAUSED
+      run.lap.part != null -> Face.INTERVAL
       cheering.on -> Face.KILOMETRE
       onMap -> Face.MAP
+      chase != null -> Face.CHASE
       else -> Face.NUMBERS
     }
   if (locked) BackHandler {}
@@ -116,6 +124,13 @@ internal fun RunningScreen(
   ) { shown ->
     when (shown) {
       Face.NUMBERS -> NumbersFace(run, { middle(null) }, { bottom(null) })
+      // While a face fades out, its workout may already be over.
+      Face.INTERVAL ->
+        (run.workout as? Intervals)?.let {
+          IntervalFace(run, it, { if (locked) LockedPill() }, { bottom(null) })
+        }
+      Face.CHASE ->
+        (run.workout as? Chase)?.let { ChaseFace(run, it, { middle(null) }, { bottom(null) }) }
       Face.MAP -> MapFace(run, route, position, locked, middle, bottom)
       Face.KILOMETRE -> KilometreScreen(run, cheering::end) { bottom(null) }
       Face.PAUSED -> PausedScreen(run, locked, { locked = false }, onResume, onFinish)
@@ -158,7 +173,7 @@ private fun rememberCheering(run: RunState): Cheering {
 }
 
 /** What the numbers need besides the huge digits. */
-private val REST = 322.dp
+internal val NUMBERS_REST = 322.dp
 
 /** The one figure that matters now, as big as the phone allows. */
 @Composable
@@ -168,22 +183,24 @@ private fun NumbersFace(
   bottom: @Composable () -> Unit,
 ) {
   val running = run.activity == ActivityType.RUN
+  val goal = (run.workout as? StepGoal)?.steps
   Column(Modifier.fillMaxSize().background(Palette.ground)) {
     TopRow(run, middle = middle)
     BoxWithConstraints(Modifier.weight(1f)) {
       val short = maxHeight < 440.dp
-      val digits = (maxHeight - REST).coerceIn(80.dp, Tall.digits)
+      val digits = (maxHeight - NUMBERS_REST).coerceIn(80.dp, Tall.digits)
       Column(Modifier.padding(horizontal = 20.dp)) {
         Heading(
           if (running) stringResource(R.string.pace_of_km, run.kilometre.km)
           else stringResource(R.string.steps),
-          if (running) stringResource(R.string.minutes_per_km) else null,
+          if (running) stringResource(R.string.minutes_per_km)
+          else goal?.let { stringResource(R.string.target_is, formatCount(it)) },
         )
         HugeFigure(
           if (running) formatPace(run.kilometre.paceSecPerKm) else formatCount(run.steps),
           Modifier.padding(top = Tall.gap).height(digits),
         )
-        KilometreTrack(run)
+        if (goal == null) KilometreTrack(run) else StepTrack(run, goal)
         ThreeFigures(run, Modifier.padding(top = if (short) 8.dp else 20.dp))
         if (run.distanceFromSteps && !short) {
           WeakSignal(Modifier.padding(top = 16.dp))
@@ -235,28 +252,42 @@ internal fun Heading(
 /** The current kilometre as a track, with Kilo running along it. */
 @Composable
 private fun KilometreTrack(run: RunState) {
-  val fill = (run.kilometre.meters / 1000).toFloat().coerceIn(0f, 1f)
+  val meters = run.kilometre.meters.toInt().coerceIn(0, 1000)
+  KiloTrack(
+    run.activity,
+    (run.kilometre.meters / 1000).toFloat(),
+    stringResource(R.string.metres, meters),
+    stringResource(R.string.metres_left, 1000 - meters),
+  )
+}
+
+/** The way to a number of steps. */
+@Composable
+private fun StepTrack(run: RunState, goal: Int) {
+  KiloTrack(
+    run.activity,
+    run.steps.toFloat() / goal,
+    stringResource(R.string.percent, (run.steps * 100L / goal).toInt()),
+    if (run.steps >= goal) stringResource(R.string.target_done)
+    else stringResource(R.string.steps_left, formatCount(goal - run.steps)),
+  )
+}
+
+@Composable
+private fun KiloTrack(activity: ActivityType, share: Float, done: String, left: String) {
+  val fill = share.coerceIn(0f, 1f)
   Column {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
       val room = maxWidth - KILO
       MovingKilo(
-        run.activity,
+        activity,
         Modifier.offset(x = (maxWidth * fill - KILO * .6f).coerceIn(0.dp, room), y = 2.dp).size(KILO),
       )
     }
-    KilometreBar(fill, run.activity.color)
+    KilometreBar(fill, activity.color)
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), Arrangement.SpaceBetween) {
-      val meters = run.kilometre.meters.toInt().coerceIn(0, 1000)
-      Text(
-        stringResource(R.string.metres, meters),
-        color = Palette.text,
-        style = MaterialTheme.typography.titleMedium,
-      )
-      Text(
-        stringResource(R.string.metres_left, 1000 - meters),
-        color = Palette.textSecond,
-        style = MaterialTheme.typography.bodyLarge,
-      )
+      Text(done, color = Palette.text, style = MaterialTheme.typography.titleMedium)
+      Text(left, color = Palette.textSecond, style = MaterialTheme.typography.bodyLarge)
     }
   }
 }
@@ -372,7 +403,9 @@ private fun NumbersPreview() = LopaTheme { RunningScreen(previewRun, emptyList()
 
 @Preview(name = "angka jalan", widthDp = 412, heightDp = 915)
 @Composable
-private fun WalkPreview() = LopaTheme { RunningScreen(previewWalk, emptyList(), previewPoint, false) }
+private fun WalkPreview() = LopaTheme { 
+  RunningScreen(previewWalk.copy(workout = StepGoal(4_000)), emptyList(), previewPoint, false)
+ }
 
 @Preview(name = "angka pendek", widthDp = 360, heightDp = 640)
 @Composable

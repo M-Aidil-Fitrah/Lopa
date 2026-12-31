@@ -1,5 +1,6 @@
 package com.lopa.app.ui.progress
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +47,7 @@ import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Effort
 import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
+import com.lopa.app.format.formatDay
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
 import com.lopa.app.format.formatPartOfMonth
@@ -57,6 +61,8 @@ import com.lopa.app.progress.newRecord
 import com.lopa.app.progress.paceTrend
 import com.lopa.app.progress.progressOf
 import com.lopa.app.progress.recordsOf
+import com.lopa.app.training.PLAN_WEEKS
+import com.lopa.app.training.TrainingPlan
 import com.lopa.app.ui.MainScreen
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
@@ -70,13 +76,20 @@ import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 @Composable
-fun ProgressRoute(onOpen: (String) -> Unit, onGoal: (RaceDistance?) -> Unit) {
+fun ProgressRoute(
+  onOpen: (String) -> Unit,
+  onGoal: (RaceDistance?) -> Unit,
+  onTraining: () -> Unit,
+) {
   val app = LocalContext.current.applicationContext as LopaApp
   val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
   val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(null)
   val goals by app.goals.times.collectAsStateWithLifecycle(null)
+  val plan by app.plans.plan.collectAsStateWithLifecycle(null)
   var today by remember { mutableStateOf(LocalDate.now()) }
   LifecycleResumeEffect(Unit) {
     today = LocalDate.now()
@@ -88,8 +101,10 @@ fun ProgressRoute(onOpen: (String) -> Unit, onGoal: (RaceDistance?) -> Unit) {
     goals ?: return,
     today,
     System.currentTimeMillis(),
+    plan,
     onOpen,
     onGoal,
+    onTraining,
   )
 }
 
@@ -100,8 +115,10 @@ private fun ProgressScreen(
   goals: List<TimeGoal>,
   today: LocalDate,
   nowMs: Long,
+  plan: TrainingPlan? = null,
   onOpen: (String) -> Unit = {},
   onGoal: (RaceDistance?) -> Unit = {},
+  onTraining: () -> Unit = {},
 ) {
   val zone = ZoneId.systemDefault()
   var span by rememberSaveable { mutableStateOf(TrendSpan.EIGHT_WEEKS) }
@@ -144,6 +161,7 @@ private fun ProgressScreen(
       item { Records(efforts, today, zone, nowMs, side.padding(top = 12.dp), onOpen) }
       item { Estimates(estimates, side.padding(top = 12.dp)) }
     }
+    item { Others(plan, today, side.padding(top = 12.dp), onTraining) }
     item { NewGoal(side.padding(top = 20.dp)) { onGoal(null) } }
   }
 }
@@ -224,6 +242,55 @@ private fun Spans(span: TrendSpan, modifier: Modifier, onPick: (TrendSpan) -> Un
     modifier.fillMaxWidth(),
     height = 50.dp,
   )
+}
+
+/** The other places to go from here, with what is there. */
+@Composable
+private fun Others(
+  plan: TrainingPlan?,
+  today: LocalDate,
+  modifier: Modifier,
+  onTraining: () -> Unit,
+) {
+  Column(
+    modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(28.dp))
+      .background(Palette.surface)
+      .padding(vertical = 8.dp)
+  ) {
+    val week = plan?.weekOn(today)
+    Other(
+      R.drawable.ic_flag,
+      stringResource(R.string.training_plan),
+      when {
+        plan == null -> stringResource(R.string.no_plan)
+        week != null -> stringResource(R.string.week_of, week, PLAN_WEEKS)
+        today < plan.monday -> stringResource(R.string.starts_on, formatDay(plan.monday))
+        else -> stringResource(R.string.plan_over)
+      },
+      onTraining,
+    )
+  }
+}
+
+@Composable
+private fun Other(@DrawableRes icon: Int, title: String, value: String, onOpen: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth()
+      .clickable(role = Role.Button, onClick = onOpen)
+      .heightIn(min = 68.dp)
+      .padding(horizontal = 20.dp),
+    Arrangement.spacedBy(14.dp),
+    Alignment.CenterVertically,
+  ) {
+    LopaIcon(icon, 24.dp, Palette.amber)
+    Column(Modifier.weight(1f)) {
+      Text(title, color = Palette.text, style = MaterialTheme.typography.titleMedium)
+      Text(value, color = Palette.textSecond, style = MaterialTheme.typography.bodyMedium)
+    }
+    LopaIcon(R.drawable.ic_chevron, 20.dp, Palette.textSecond)
+  }
 }
 
 @Composable

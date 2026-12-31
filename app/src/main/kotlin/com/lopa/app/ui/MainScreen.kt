@@ -46,6 +46,7 @@ fun MainRoute(
   onOpenSettings: () -> Unit,
   onGoal: (RaceDistance?) -> Unit,
   onWeekGoal: () -> Unit,
+  onTraining: () -> Unit,
 ) {
   val settings = (LocalContext.current.applicationContext as LopaApp).settings
   val activity by settings.activity.collectAsStateWithLifecycle()
@@ -56,9 +57,18 @@ fun MainRoute(
   CompositionLocalProvider(LocalTourPlaces provides places.takeIf { !tourSeen }) {
     MainScreen(activity, onRecord) { tab ->
       when (tab) {
-        Tab.HOME -> HomeRoute(activity, settings::pick, onOpen, onOpenSettings, onGoal, onWeekGoal)
+        Tab.HOME ->
+          HomeRoute(
+            activity,
+            settings::pick,
+            onOpen,
+            onOpenSettings,
+            onGoal,
+            onWeekGoal,
+            onTraining,
+          )
         Tab.HISTORY -> HistoryRoute(onOpen)
-        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal)
+        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal, onTraining)
       }
     }
   }

@@ -1,5 +1,6 @@
 package com.lopa.app.ui.kilo
 
+import com.lopa.app.training.WarmUpMove
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -94,6 +95,63 @@ internal fun Angles.goForward(phase: Float, run: Float): Float {
   this[Joint.FAR_RIBBON] = lerp(-54f, -8f, run) + lerp(4f, 11f, run) * sin(turn * (phase - .60f))
   this[Joint.TAIL] = lerp(8f, 18f, run) + lerp(3f, 8f, run) * bounce
   return reachDown() + run * 7f * max(0f, sin(turn * (phase - .60f)))
+}
+
+/** How long one repetition of a warm-up move takes. */
+internal val WarmUpMove.loopMs: Int
+  get() =
+    when (this) {
+      WarmUpMove.WALK_ON_THE_SPOT -> 1_050
+      WarmUpMove.SWING_LEFT,
+      WarmUpMove.SWING_RIGHT -> 1_500
+      WarmUpMove.SQUAT -> 2_200
+      WarmUpMove.HIGH_KNEES -> 900
+      WarmUpMove.LIGHT_JUMPS -> 780
+    }
+
+/** Kilo warming up. Returns how high the body is above the ground. */
+internal fun Angles.warmUp(move: WarmUpMove, phase: Float): Float {
+  if (move == WarmUpMove.WALK_ON_THE_SPOT) return goForward(phase, 0f)
+  KiloPose.STANDING.angles.copyInto(this)
+  val wave = sin(2 * PI.toFloat() * phase)
+  val up = max(0f, wave)
+  val down = max(0f, -wave)
+  when (move) {
+    WarmUpMove.SWING_LEFT -> swing(Joint.FAR_FRONT_LEG, Joint.FAR_FRONT_SHIN, wave)
+    WarmUpMove.SWING_RIGHT -> swing(Joint.FRONT_LEG, Joint.FRONT_SHIN, wave)
+    WarmUpMove.SQUAT -> {
+      val low = (1 - kotlin.math.cos(2 * PI.toFloat() * phase)) / 2
+      Leg.entries.forEach { bend(it, 38f * low) }
+      this[Joint.HEAD] = -4f + 8 * low
+    }
+    WarmUpMove.HIGH_KNEES -> {
+      bend(Leg.FRONT, 74f * up, 92f * up)
+      bend(Leg.FAR_FRONT, 74f * down, 92f * down)
+      bend(Leg.BACK, 20f * down, 40f * down)
+      bend(Leg.FAR_BACK, 20f * up, 40f * up)
+    }
+    WarmUpMove.LIGHT_JUMPS -> {
+      Leg.entries.forEach { bend(it, 18f * down - 8f * up, 36f * down + 10f * up) }
+      this[Joint.EAR] = 2f - 14 * wave
+      this[Joint.FAR_EAR] = 14f - 14 * wave
+    }
+    WarmUpMove.WALK_ON_THE_SPOT -> Unit
+  }
+  this[Joint.RIBBON] = -46f + 6 * wave
+  this[Joint.TAIL] = 10f + 5 * wave
+  return reachDown() + if (move == WarmUpMove.LIGHT_JUMPS) 24 * up else 0f
+}
+
+private fun Angles.swing(thigh: Joint, shin: Joint, wave: Float) {
+  this[thigh] = -6f - 46 * wave
+  this[shin] = 8f + 22 * max(0f, -wave)
+  this[Joint.BODY] = -1.5f * wave
+}
+
+/** Lifts the knee forward by [thigh] degrees, with the hoof behind it. */
+private fun Angles.bend(leg: Leg, thigh: Float, shin: Float = thigh * 2) {
+  this[leg.thigh] -= thigh
+  this[leg.shin] += shin
 }
 
 internal fun lerp(from: Float, to: Float, at: Float): Float = from + (to - from) * at

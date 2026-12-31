@@ -2,6 +2,7 @@ package com.lopa.app.ui.record
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,8 +14,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,18 +28,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
+import com.lopa.app.format.formatCount
+import com.lopa.app.format.formatPace
 import com.lopa.app.permission.Missing
 import com.lopa.app.permission.canStart
 import com.lopa.app.record.GpsPoint
 import com.lopa.app.record.MAX_ACCURACY_M
+import com.lopa.app.training.Intervals
+import com.lopa.app.training.StepGoal
 import com.lopa.app.ui.map.LiveMap
 import com.lopa.app.ui.map.LiveMapState
 import com.lopa.app.ui.map.MapCredit
@@ -62,6 +71,10 @@ internal fun ReadyScreen(
   start: GpsPoint?,
   voice: Boolean,
   autoPause: Boolean,
+  intervals: Intervals = Intervals(),
+  chasePace: Int? = null,
+  stepGoal: StepGoal? = null,
+  onSetUp: (SetUpStep) -> Unit = {},
   onPick: (ActivityType) -> Unit = {},
   onVoice: (Boolean) -> Unit = {},
   onAutoPause: (Boolean) -> Unit = {},
@@ -119,9 +132,52 @@ internal fun ReadyScreen(
         Arrangement.spacedBy(4.dp),
       ) {
         ActivitySwitch(activity, onPick, Modifier.fillMaxWidth(), radius = 20.dp)
-        missing.forEach { Need(it) { onFix(it) } }
-        Option(R.drawable.ic_sound, stringResource(R.string.voice), voice, onVoice)
-        Option(R.drawable.ic_pause, stringResource(R.string.auto_pause), autoPause, onAutoPause)
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+          missing.forEach { Need(it) { onFix(it) } }
+          if (activity == ActivityType.RUN) {
+            Choice(
+              R.drawable.ic_interval,
+              stringResource(R.string.interval),
+              stringResource(R.string.interval_value, intervals.repeats, intervals.repeatM),
+            ) {
+              onSetUp(SetUpStep.INTERVALS)
+            }
+            Choice(
+              R.drawable.ic_run,
+              stringResource(R.string.chase_kilo),
+              chasePace?.let { stringResource(R.string.chase_value, formatPace(it)) }.orEmpty(),
+            ) {
+              onSetUp(SetUpStep.CHASE)
+            }
+            Choice(
+              R.drawable.ic_watch,
+              stringResource(R.string.warm_up),
+              stringResource(R.string.warm_up_value),
+            ) {
+              onSetUp(SetUpStep.WARM_UP)
+            }
+          } else {
+            Choice(
+              R.drawable.ic_flag,
+              stringResource(R.string.target),
+              if (stepGoal == null) stringResource(R.string.no_target)
+              else stringResource(R.string.steps_value, formatCount(stepGoal.steps)),
+              Palette.walk,
+            ) {
+              onSetUp(SetUpStep.STEP_GOAL)
+            }
+          }
+          val tint = if (activity == ActivityType.RUN) Palette.amber else Palette.walk
+          Option(R.drawable.ic_sound, stringResource(R.string.voice), voice, tint, activity.color, onVoice)
+          Option(
+            R.drawable.ic_pause,
+            stringResource(R.string.auto_pause),
+            autoPause,
+            tint,
+            activity.color,
+            onAutoPause,
+          )
+        }
         val label = if (activity == ActivityType.RUN) R.string.start_run else R.string.start_walk
         if (Missing.GPS_OFF in missing) {
           BigButton(
@@ -171,25 +227,58 @@ private fun Option(
   @DrawableRes icon: Int,
   title: String,
   on: Boolean,
+  tint: Color,
+  color: Color,
   onChange: (Boolean) -> Unit,
 ) {
   Row(
     Modifier.fillMaxWidth()
       .clip(RoundedCornerShape(12.dp))
       .toggleable(on, role = Role.Switch, onValueChange = onChange)
-      .heightIn(min = 52.dp)
+      .heightIn(min = 56.dp)
       .padding(horizontal = 4.dp),
     Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(icon, 22.dp, Palette.amber)
+    LopaIcon(icon, 22.dp, tint)
     Text(
       title,
       Modifier.weight(1f),
       color = Palette.text,
       style = MaterialTheme.typography.titleMedium,
     )
-    Toggle(on)
+    Toggle(on, color)
+  }
+}
+
+/** Opens what can be set up before the start, and shows what it is set to. */
+@Composable
+private fun Choice(
+  @DrawableRes icon: Int,
+  title: String,
+  value: String,
+  tint: Color = Palette.amber,
+  onOpen: () -> Unit,
+) {
+  Row(
+    Modifier.fillMaxWidth()
+      .clip(RoundedCornerShape(12.dp))
+      .clickable(role = Role.Button, onClick = onOpen)
+      .heightIn(min = 56.dp)
+      .padding(horizontal = 4.dp),
+    Arrangement.spacedBy(12.dp),
+    Alignment.CenterVertically,
+  ) {
+    LopaIcon(icon, 22.dp, tint)
+    Text(title, color = Palette.text, style = MaterialTheme.typography.titleMedium)
+    Text(
+      value,
+      Modifier.weight(1f),
+      color = Palette.textSecond,
+      textAlign = TextAlign.End,
+      style = MaterialTheme.typography.bodyLarge,
+    )
+    LopaIcon(R.drawable.ic_chevron, 20.dp, Palette.textSecond)
   }
 }
 
@@ -223,7 +312,29 @@ private fun Need(missing: Missing, onFix: () -> Unit) {
 @Preview(name = "siap", widthDp = 412, heightDp = 915)
 @Composable
 private fun ReadyPreview() = LopaTheme {
-  ReadyScreen(ActivityType.RUN, emptyList(), previewPoint, null, voice = true, autoPause = true)
+  ReadyScreen(
+    ActivityType.RUN,
+    emptyList(),
+    previewPoint,
+    null,
+    voice = true,
+    autoPause = true,
+    chasePace = 300,
+  )
+}
+
+@Preview(name = "siap jalan", widthDp = 412, heightDp = 915)
+@Composable
+private fun ReadyToWalkPreview() = LopaTheme {
+  ReadyScreen(
+    ActivityType.WALK,
+    emptyList(),
+    previewPoint,
+    null,
+    voice = true,
+    autoPause = true,
+    stepGoal = StepGoal(4_000),
+  )
 }
 
 @Preview(name = "siap kurang", widthDp = 412, heightDp = 915)

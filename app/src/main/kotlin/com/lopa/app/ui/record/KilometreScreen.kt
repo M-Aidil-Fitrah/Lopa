@@ -35,10 +35,12 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lopa.app.R
+import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
 import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.record.RunState
 import com.lopa.app.record.latestIsFastest
+import com.lopa.app.training.Chase
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.motionAllowed
@@ -55,6 +57,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun KilometreScreen(run: RunState, onEnd: () -> Unit, bottom: @Composable () -> Unit) {
   val split = run.splits.lastOrNull() ?: return
+  val chase = (run.workout as? Chase)?.takeIf { it.distanceM == split.km * 1_000 }
+  val chaseMs = chase?.finishMs(run.splits)
   val moves = motionAllowed()
   val jump = remember { Animatable(if (moves) 0f else 1f) }
   val burst = remember { Animatable(if (moves) 0f else .5f) }
@@ -73,13 +77,18 @@ internal fun KilometreScreen(run: RunState, onEnd: () -> Unit, bottom: @Composab
     TopRow(run, color = Palette.onBright, gps = Palette.onBright)
     Column(Modifier.padding(horizontal = 20.dp)) {
       Heading(
-        stringResource(R.string.km_done, split.km),
-        if (latestIsFastest(run.splits)) stringResource(R.string.fastest_so_far) else null,
+        stringResource(if (chase == null) R.string.km_done else R.string.chase_done, split.km),
+        when {
+          chase != null && chaseMs != null -> resultOf(chase, chaseMs)
+          latestIsFastest(run.splits) -> stringResource(R.string.fastest_so_far)
+          else -> null
+        },
         color = Palette.onBright,
         quiet = Palette.onBright,
       )
       HugeFigure(
-        formatPace(paceSecPerKm(1000.0, split.movingMs)),
+        if (chaseMs != null) formatDuration(chaseMs)
+        else formatPace(paceSecPerKm(1000.0, split.movingMs)),
         Modifier.padding(top = Tall.gap).height(Tall.digits),
         Palette.onBright,
       )
@@ -105,6 +114,17 @@ internal fun KilometreScreen(run: RunState, onEnd: () -> Unit, bottom: @Composab
       )
     }
     bottom()
+  }
+}
+
+/** Who was first, and by how much. */
+@Composable
+internal fun resultOf(chase: Chase, runnerMs: Long): String {
+  val ahead = chase.distanceM / 1_000 * chase.paceSecPerKm - (runnerMs / 1_000).toInt()
+  return when {
+    ahead > 0 -> stringResource(R.string.chase_won, formatDuration(ahead * 1_000L))
+    ahead < 0 -> stringResource(R.string.chase_lost, formatDuration(-ahead * 1_000L))
+    else -> stringResource(R.string.chase_even)
   }
 }
 

@@ -1,5 +1,6 @@
 package com.lopa.app.ui.record
 
+import com.lopa.app.close
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.RecordingStore
@@ -7,6 +8,8 @@ import com.lopa.app.data.inMemoryDatabase
 import com.lopa.app.record.RecordingSession
 import com.lopa.app.record.RunState
 import com.lopa.app.record.RunStatus
+import com.lopa.app.training.StepGoal
+import com.lopa.app.training.Workout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -107,14 +110,20 @@ class RecordViewModelTest {
   fun startingUsesTheChosenActivity() = viewModelTest {
     val viewModel = viewModel()
     runCurrent()
-    viewModel.start(ActivityType.WALK)
+    viewModel.start(ActivityType.WALK, StepGoal(4_000))
     assertEquals(listOf<Pair<ActivityType, String?>>(ActivityType.WALK to null), started)
+    assertEquals(StepGoal(4_000), workout)
   }
 
   private fun viewModelTest(body: suspend TestScope.() -> Unit) = runTest(dispatcher) { body() }
 
   private fun viewModel() =
-    RecordViewModel(store, session) { activity, resumeId -> started += activity to resumeId }
+    RecordViewModel(store, session) { activity, resumeId, workout ->
+      started += activity to resumeId
+      this.workout = workout
+    }
+
+  private var workout: Workout? = null
 
   private suspend fun interrupted(): String {
     val before = RecordingStore(db.recordings(), now = { SAVED_AT })

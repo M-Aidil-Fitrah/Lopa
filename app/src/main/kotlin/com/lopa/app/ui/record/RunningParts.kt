@@ -1,5 +1,7 @@
 package com.lopa.app.ui.record
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -74,6 +76,8 @@ internal fun TopRow(
   run: RunState,
   color: Color = Palette.text,
   gps: Color = Palette.amber,
+  @DrawableRes icon: Int = run.activity.icon,
+  @StringRes label: Int = run.activity.label,
   middle: @Composable () -> Unit = {},
 ) {
   Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp).height(56.dp)) {
@@ -82,9 +86,9 @@ internal fun TopRow(
       Arrangement.spacedBy(8.dp),
       Alignment.CenterVertically,
     ) {
-      LopaIcon(run.activity.icon, 22.dp, color)
+      LopaIcon(icon, 22.dp, color)
       Text(
-        stringResource(run.activity.label),
+        stringResource(label),
         color = color,
         style = MaterialTheme.typography.titleMedium,
       )

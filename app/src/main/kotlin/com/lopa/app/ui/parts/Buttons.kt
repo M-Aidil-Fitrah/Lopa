@@ -184,8 +184,8 @@ fun ActivitySwitch(
 
 /** Only the look of a switch: the row around it takes the tap. */
 @Composable
-fun Toggle(on: Boolean) {
-  val track by animateColorAsState(if (on) Palette.run else Palette.raised)
+fun Toggle(on: Boolean, color: Color = Palette.run) {
+  val track by animateColorAsState(if (on) color else Palette.raised)
   val knob by animateColorAsState(if (on) Palette.onBright else Palette.textFaint)
   val offset by animateDpAsState(if (on) 24.dp else 4.dp)
   Box(Modifier.size(48.dp, 28.dp).background(track, CircleShape), Alignment.CenterStart) {
