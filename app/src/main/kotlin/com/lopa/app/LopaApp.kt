@@ -1,10 +1,19 @@
 package com.lopa.app
 
 import android.app.Application
-import androidx.compose.foundation.lazy.items
+import android.net.Uri
 import androidx.room.Room
+import com.lopa.app.backup.Backup
+import com.lopa.app.backup.BackupCenter
+import com.lopa.app.backup.BackupWorker
+import com.lopa.app.backup.TreeFolder
 import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RecordingStore
+import com.lopa.app.imports.ImportCenter
+import com.lopa.app.imports.ImportWorker
+import com.lopa.app.imports.Importer
+import com.lopa.app.imports.holdPicked
+import com.lopa.app.imports.openPicked
 import com.lopa.app.photo.PhotoFolder
 import com.lopa.app.photo.Photos
 import com.lopa.app.progress.Efforts
@@ -41,16 +50,16 @@ class LopaApp : Application() {
   private val database by lazy {
     Room.databaseBuilder(this, LopaDatabase::class.java, "lopa.db").build()
   }
-  val store by lazy { RecordingStore(database.recordings(), onChange = { sync.changed() }) }
+  val store by lazy { RecordingStore(database.recordings(), onChange = ::changed) }
   val efforts by lazy { Efforts(database.efforts(), database.recordings()) }
   val tracks by lazy { Tracks(database.tracks(), database.recordings()) }
-  val routes by lazy { RouteStore(database.items(), onChange = { sync.changed() }) }
+  val routes by lazy { RouteStore(database.items(), onChange = ::changed) }
   val roads by lazy { Roads(TileFiles(File(cacheDir, "roads"))) }
-  val goals by lazy { GoalStore(database.items(), onChange = { sync.changed() }) }
-  val plans by lazy { PlanStore(database.items(), onChange = { sync.changed() }) }
-  val shoes by lazy { ShoeStore(database.items(), onChange = { sync.changed() }) }
+  val goals by lazy { GoalStore(database.items(), onChange = ::changed) }
+  val plans by lazy { PlanStore(database.items(), onChange = ::changed) }
+  val shoes by lazy { ShoeStore(database.items(), onChange = ::changed) }
   val photoFolder by lazy { PhotoFolder(File(filesDir, "photos")) }
-  val photos: Photos by lazy { Photos(database.photos(), photoFolder, onChange = { sync.changed() }) }
+  val photos: Photos by lazy { Photos(database.photos(), photoFolder, onChange = ::changed) }
   val sync: SyncCenter by lazy {
     SyncCenter(
       database.recordings(),
@@ -58,6 +67,28 @@ class LopaApp : Application() {
       photos,
       SyncAccount(getSharedPreferences("sync", MODE_PRIVATE)),
       schedule = { SyncWorker.schedule(this) },
+    )
+  }
+  val backup: BackupCenter by lazy {
+    BackupCenter(
+      Backup(database.recordings(), database.items(), photos),
+      database.recordings(),
+      getSharedPreferences("backup", MODE_PRIVATE),
+      open = { TreeFolder(contentResolver, Uri.parse(it)) },
+      schedule = { BackupWorker.schedule(this) },
+      onRestored = { sync.changed() },
+    )
+  }
+  val imports: ImportCenter by lazy {
+    ImportCenter(
+      Importer(database.recordings()),
+      getSharedPreferences("import", MODE_PRIVATE),
+      open = ::openPicked,
+      schedule = { ImportWorker.schedule(this) },
+      cancel = { ImportWorker.cancel(this) },
+      hold = { holdPicked(it, true) },
+      release = { holdPicked(it, false) },
+      onChange = ::changed,
     )
   }
   val session = RecordingSession()
@@ -68,11 +99,26 @@ class LopaApp : Application() {
   val dailySteps by lazy {
     DailySteps(
       DayStepSource(this, settings.phone),
-      StepDays(database.items(), onChange = { sync.changed() }),
+      StepDays(database.items(), onChange = ::changed),
       settings,
       isRecording = { session.state.value.status != RunStatus.IDLE },
       remind = { showMoveReminder(this, it) },
     )
+  }
+
+  /** Goes on with what some phones forget when the app is closed. */
+  fun catchUp() {
+    imports.resume()
+    scope.launch {
+      sync.sendWaiting()
+      backup.saveWaiting()
+    }
+  }
+
+  /** Something is new, changed or deleted, so the copies elsewhere are not complete any more. */
+  private fun changed() {
+    sync.changed()
+    backup.changed()
   }
 
   override fun onCreate() {

@@ -57,7 +57,8 @@ class ImportCenter(
   /** Asks the phone to call [runArchive], also when the app is closed. */
   private val schedule: () -> Unit,
   private val cancel: () -> Unit,
-  /** Called when the archive is not needed any more. */
+  /** Keeps the right to read an archive for as long as it is needed. */
+  private val hold: (place: String) -> Unit = {},
   private val release: (place: String) -> Unit = {},
   private val onChange: () -> Unit = {},
 ) {
@@ -95,8 +96,14 @@ class ImportCenter(
     if (Arrival.ADDED in arrived) onChange()
   }
 
+  /** What became of older files says nothing about now. */
+  fun forgetFiles() {
+    if (currentFiles.value?.isBusy == false) currentFiles.value = null
+  }
+
   fun beginArchive(place: String) {
     archive.value?.from?.let { if (it != place) release(it) }
+    hold(place)
     update { ArchiveProgress(place) }
     schedule()
   }
@@ -111,10 +118,9 @@ class ImportCenter(
     schedule()
   }
 
-  fun forgetArchive() {
-    cancel()
-    archive.value?.let { release(it.from) }
-    update { null }
+  /** Call when the app opens, because some phones forget what was scheduled. */
+  fun resume() {
+    archive.value?.let { if (!it.isDone && !it.stopped && it.problem == null) schedule() }
   }
 
   /** Goes on where it was, until the end or until this is cancelled. */

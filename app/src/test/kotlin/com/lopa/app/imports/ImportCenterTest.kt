@@ -97,7 +97,11 @@ class ImportCenterTest {
     // The app was closed meanwhile.
     val second = center()
     assertEquals(before, second.archive.value!!.done)
+    second.resume()
+    assertEquals(1, scheduled)
     second.continueArchive()
+    second.resume()
+    assertEquals(3, scheduled)
     assertFalse(second.archive.value!!.stopped)
     second.runArchive()
     val done = second.archive.value!!
@@ -139,9 +143,10 @@ class ImportCenterTest {
     center.beginArchive(file("foto.jpg" to ByteArray(3)))
     center.runArchive()
     assertEquals(ArchiveProblem.NO_RUNS, center.archive.value!!.problem)
-    center.forgetArchive()
-    assertNull(center.archive.value)
-    assertNull(center().archive.value)
+    // There is no use in trying again by itself.
+    val before = scheduled
+    center().resume()
+    assertEquals(before, scheduled)
   }
 
   @Test
@@ -161,6 +166,8 @@ class ImportCenterTest {
     assertEquals(2, count())
     assertEquals(1, changes)
     assertNull(center.archive.value)
+    center.forgetFiles()
+    assertNull(center.files.value)
   }
 
   /** Somebody may pick the archive with the button for files. */
