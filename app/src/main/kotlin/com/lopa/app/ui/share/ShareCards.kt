@@ -294,12 +294,17 @@ internal fun pictureOf(
   choice: ShareChoice,
 ): Bitmap = pictureOf(context) { drawShareCard(card, content, choice, it) }
 
-/** Anything as a picture for a story. */
-internal fun pictureOf(context: Context, draw: DrawScope.(TextMeasurer) -> Unit): Bitmap {
-  val picture = ImageBitmap(PICTURE_WIDTH, PICTURE_HEIGHT)
+/** Anything as a picture, for a story unless it says how large. */
+internal fun pictureOf(
+  context: Context,
+  width: Int = PICTURE_WIDTH,
+  height: Int = PICTURE_HEIGHT,
+  draw: DrawScope.(TextMeasurer) -> Unit,
+): Bitmap {
+  val picture = ImageBitmap(width, height)
   val density = Density(1f)
   val text = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr)
-  CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(picture), Size(PICTURE_WIDTH.toFloat(), PICTURE_HEIGHT.toFloat())) {
+  CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(picture), Size(width.toFloat(), height.toFloat())) {
     draw(text)
   }
   return picture.asAndroidBitmap()

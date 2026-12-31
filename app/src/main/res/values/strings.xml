@@ -352,7 +352,6 @@
     <string name="purpose_both_text">Lari dan jalan dalam satu lintasan</string>
     <string name="purpose">Tujuan</string>
     <string name="purpose_none">Belum dipilih</string>
-    <string name="on_opening">Saat Lopa dibuka</string>
 
     <!-- Training -->
     <string name="mark_lap">Tandai putaran</string>
@@ -661,4 +660,26 @@
     <string name="look_phone">Ikuti HP</string>
     <string name="tour_again">Ulangi tutor</string>
     <string name="tour_again_detail">Lima langkah singkat</string>
+
+    <string name="widget_week">Minggu ini</string>
+    <string name="widget_week_detail">Jarak, target, dan hari beruntun</string>
+    <string name="widget_start_detail">Langsung ke layar rekam</string>
+    <string name="widget_steps">Langkah</string>
+    <string name="widget_steps_detail">Langkah hari ini dan targetnya</string>
+    <string name="widget_from_goal">dari %1$s km</string>
+    <string name="widget_km_this_week">km minggu ini</string>
+    <string name="widget_active_days">%1$d hari aktif</string>
+    <string name="widget_count_steps">Hitung langkah</string>
+    <string name="widget_week_spoken">%1$s km minggu ini, %2$s, %3$s</string>
+    <string name="widget_steps_spoken">%1$s langkah, %2$s</string>
+
+    <string name="widgets_and_lock_screen">Widget dan layar kunci</string>
+    <string name="widgets_and_lock_screen_detail">Pasang di layar utama</string>
+    <string name="place_widget">Pasang</string>
+    <string name="widget_refused">Layar utamamu tidak bisa diminta memasang. Tahan layar utama, pilih Widget, lalu Lopa.</string>
+    <string name="on_lock_screen">Layar kunci</string>
+    <string name="lock_screen_run">Lari yang sedang direkam</string>
+    <string name="lock_screen_live">Angka besar tampil paling atas</string>
+    <string name="lock_screen_plain">Tampil sebagai notifikasi biasa</string>
+    <string name="lock_screen_off">Notifikasi Lopa sedang mati</string>
 </resources>

@@ -54,6 +54,28 @@ class NavigationTest {
   }
 
   @Test
+  fun theStartWidgetOpensANewRecording() {
+    screens.answer(Ask.RUN)
+    assertEquals(listOf(Main, Record()), screens)
+  }
+
+  @Test
+  fun theOtherWidgetsOpenTheHomeScreen() {
+    screens.answer(Ask.STEPS)
+    assertEquals(listOf(Main), screens)
+  }
+
+  @Test
+  fun aWidgetDoesNotCloseWhatIsNotSavedYet() {
+    val saving = mutableListOf<NavKey>(Main, save)
+    saving.answer(Ask.RUN)
+    assertEquals(listOf(Main, save), saving)
+    val new = mutableListOf<NavKey>(ChoosePurpose)
+    new.answer(Ask.STEPS)
+    assertEquals(listOf(ChoosePurpose), new)
+  }
+
+  @Test
   fun aWorkoutStaysOpenWhileItRuns() {
     val workout = Record(Intervals())
     val screens = mutableListOf<NavKey>(Main, workout)

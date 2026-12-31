@@ -30,6 +30,7 @@ import com.lopa.app.ui.settings.BackupRoute
 import com.lopa.app.ui.settings.ImportRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
+import com.lopa.app.ui.settings.WidgetsRoute
 import com.lopa.app.ui.share.ShareRoute
 import com.lopa.app.ui.shoes.ShoeRoute
 import com.lopa.app.ui.training.DayGoalRoute
@@ -49,6 +50,16 @@ fun MainNavigation() {
   }
   val screens = rememberNavBackStack(*first)
   LaunchedEffect(running) { if (running) screens.showRecording() }
+
+  val ask by app.ask.collectAsStateWithLifecycle()
+  LaunchedEffect(ask) {
+    val asked = ask ?: return@LaunchedEffect
+    app.ask.value = null
+    if (running) return@LaunchedEffect
+    if (asked == Ask.RUN) app.settings.pick(ActivityType.RUN)
+    if (asked == Ask.STEPS) app.settings.pick(ActivityType.WALK)
+    screens.answer(asked)
+  }
 
   val justFinished by app.session.justFinished.collectAsStateWithLifecycle()
   LaunchedEffect(justFinished) {
@@ -151,11 +162,13 @@ fun MainNavigation() {
             onShoe = { screens.open(key, ShoeDetail(it)) },
             onImport = { screens.open(key, ImportRuns) },
             onBackup = { screens.open(key, BackupPreferences) },
+            onWidgets = { screens.open(key, Widgets) },
             onTour = { screens.close(key) },
             onBack = { screens.close(key) },
           )
         }
         entry<ShoeDetail> { key -> ShoeRoute(key.id, onClose = { screens.close(key) }) }
+        entry<Widgets> { key -> WidgetsRoute(onBack = { screens.close(key) }) }
         entry<Badges> { key -> BadgesRoute(onBack = { screens.close(key) }) }
         entry<YearRecap> { key -> RecapRoute(onClose = { screens.close(key) }) }
         entry<ImportRuns> { key -> ImportRoute(onBack = { screens.close(key) }) }
@@ -189,6 +202,13 @@ internal fun MutableList<NavKey>.showRecording() {
   if (last() is Record) return
   while (size > 1) removeAt(lastIndex)
   add(Record())
+}
+
+/** Goes where a widget leads, unless something is not finished here. */
+internal fun MutableList<NavKey>.answer(ask: Ask) {
+  if (first() != Main || any { it is SaveRecording }) return
+  while (size > 1) removeAt(lastIndex)
+  if (ask == Ask.RUN) add(Record())
 }
 
 internal fun MutableList<NavKey>.showSaving(id: String) {

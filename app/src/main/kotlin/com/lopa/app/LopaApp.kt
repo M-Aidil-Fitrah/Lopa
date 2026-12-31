@@ -1,6 +1,7 @@
 package com.lopa.app
 
 import android.app.Application
+import android.content.res.Configuration
 import android.net.Uri
 import androidx.room.Room
 import com.lopa.app.backup.Backup
@@ -38,9 +39,11 @@ import com.lopa.app.sync.SyncAccount
 import com.lopa.app.sync.SyncCenter
 import com.lopa.app.sync.SyncWorker
 import com.lopa.app.training.PlanStore
+import com.lopa.app.widget.refreshWidgets
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class LopaApp : Application() {
@@ -91,6 +94,8 @@ class LopaApp : Application() {
       onChange = ::changed,
     )
   }
+  /** What a widget asked for, until the screen is there. */
+  val ask = MutableStateFlow<Ask?>(null)
   val session = RecordingSession()
   val location by lazy { LocationSource(this) }
   val steps by lazy { StepSource(this) }
@@ -119,6 +124,12 @@ class LopaApp : Application() {
   private fun changed() {
     sync.changed()
     backup.changed()
+  }
+
+  /** The widgets do not notice themselves that the phone went dark. */
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    scope.launch { refreshWidgets() }
   }
 
   override fun onCreate() {

@@ -78,6 +78,7 @@ fun SettingsRoute(
   onShoe: (String?) -> Unit,
   onImport: () -> Unit,
   onBackup: () -> Unit,
+  onWidgets: () -> Unit,
   onTour: () -> Unit,
   onBack: () -> Unit,
 ) {
@@ -130,6 +131,7 @@ fun SettingsRoute(
     onShoe = onShoe,
     onImport = onImport,
     onBackup = onBackup,
+    onWidgets = onWidgets,
     onTour = {
       settings.tourSeen.set(false)
       onTour()
@@ -166,6 +168,7 @@ private fun SettingsScreen(
   onPurpose: () -> Unit = {},
   onImport: () -> Unit = {},
   onBackup: () -> Unit = {},
+  onWidgets: () -> Unit = {},
   onTour: () -> Unit = {},
   onExport: (() -> Unit)? = null,
   onBack: () -> Unit = {},
@@ -227,20 +230,6 @@ private fun SettingsScreen(
           onMore = { onWeight(((weightKg ?: (FIRST_KG - 1)) + 1).coerceAtMost(HEAVIEST_KG)) },
         )
       }
-      Group(stringResource(R.string.on_opening)) {
-        Open(
-          R.drawable.ic_flag,
-          stringResource(R.string.purpose),
-          stringResource(purpose?.label ?: R.string.purpose_none),
-          onPurpose,
-        )
-        Open(
-          R.drawable.ic_undo,
-          stringResource(R.string.tour_again),
-          stringResource(R.string.tour_again_detail),
-          onTour,
-        )
-      }
       Group(stringResource(R.string.data)) {
         Open(
           R.drawable.ic_watch,
@@ -257,7 +246,6 @@ private fun SettingsScreen(
         if (onExport != null) {
           Open(R.drawable.ic_share, stringResource(R.string.export_gpx), exportDetail, onExport)
         }
-        Open(R.drawable.ic_upload, stringResource(R.string.backup), backupDetail, onBackup)
         if (onlyHere) {
           Text(
             stringResource(R.string.all_on_phone),
@@ -266,6 +254,27 @@ private fun SettingsScreen(
             style = MaterialTheme.typography.bodyMedium,
           )
         }
+      }
+      Group {
+        Open(R.drawable.ic_upload, stringResource(R.string.backup), backupDetail, onBackup)
+        Open(
+          R.drawable.ic_home,
+          stringResource(R.string.widgets_and_lock_screen),
+          stringResource(R.string.widgets_and_lock_screen_detail),
+          onWidgets,
+        )
+        Open(
+          R.drawable.ic_flag,
+          stringResource(R.string.purpose),
+          stringResource(purpose?.label ?: R.string.purpose_none),
+          onPurpose,
+        )
+        Open(
+          R.drawable.ic_undo,
+          stringResource(R.string.tour_again),
+          stringResource(R.string.tour_again_detail),
+          onTour,
+        )
       }
       if (xiaomi) {
         Group(stringResource(R.string.keep_recording_alive)) {

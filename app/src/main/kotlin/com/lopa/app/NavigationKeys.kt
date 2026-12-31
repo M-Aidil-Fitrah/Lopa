@@ -25,6 +25,9 @@ import kotlinx.serialization.Serializable
 /** The route whose first recording is [id]. */
 @Serializable data class RegularRouteDetail(val id: String) : NavKey
 
+/** What can stand on the home screen and the lock screen of the phone. */
+@Serializable data object Widgets : NavKey
+
 /** The plan of eight weeks. */
 @Serializable data object Training : NavKey
 
