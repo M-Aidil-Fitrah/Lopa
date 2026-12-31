@@ -24,8 +24,18 @@ class Recordings(private val database: DataSource) {
     val id = UUID.fromString(recording.id)
     val deleted = recording.deletedAtMs != null
     val kept =
-      if (deleted) recording.copy(name = null, feel = null, splits = emptyList(), points = emptyList())
-      else recording
+      if (deleted) {
+        recording.copy(
+          name = null,
+          feel = null,
+          splits = emptyList(),
+          points = emptyList(),
+          workout = null,
+          laps = emptyList(),
+        )
+      } else {
+        recording
+      }
     return inTransaction { connection ->
       // One statement decides and writes, so two versions that arrive together cannot mix.
       val saved =
@@ -72,6 +82,7 @@ class Recordings(private val database: DataSource) {
         val points = row.getBytes("points")
         row.summary().copy(
           splits = wireJson.decodeFromString(row.getString("splits")),
+          laps = wireJson.decodeFromString(row.getString("laps")),
           points =
             if (points == null) emptyList()
             else wireJson.decodeFromString(gunzip(points, MOST_UNPACKED_BYTES)),
@@ -108,6 +119,8 @@ class Recordings(private val database: DataSource) {
     setString(12, recording.name?.replace("\u0000", ""))
     setString(13, recording.feel)
     setString(14, wireJson.encodeToString(recording.splits))
+    setString(15, recording.workout?.replace("\u0000", ""))
+    setString(16, wireJson.encodeToString(recording.laps))
   }
 
   private fun ResultSet.summary() =
@@ -125,6 +138,7 @@ class Recordings(private val database: DataSource) {
       deletedAtMs = getObject("deleted_at_ms") as Long?,
       name = getString("name"),
       feel = getString("feel"),
+      workout = getString("workout"),
     )
 
   private companion object {
@@ -132,11 +146,12 @@ class Recordings(private val database: DataSource) {
       listOf(
         "activity", "started_at_ms", "ended_at_ms", "distance_m", "moving_ms", "point_count",
         "longest_gap_ms", "steps", "updated_at_ms", "deleted_at_ms", "name", "feel", "splits",
+        "workout", "laps",
       )
     val SAVE =
       """
       INSERT INTO recording (id, ${COLUMNS.joinToString()})
-      VALUES (?, ${COLUMNS.joinToString { if (it == "splits") "?::jsonb" else "?" }})
+      VALUES (?, ${COLUMNS.joinToString { if (it == "splits" || it == "laps") "?::jsonb" else "?" }})
       ON CONFLICT (id) DO UPDATE
       SET ${COLUMNS.joinToString { "$it = excluded.$it" }}, received_at = now()
       WHERE recording.updated_at_ms <= excluded.updated_at_ms

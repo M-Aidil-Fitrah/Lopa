@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.lopa.wire.WireItem
+import com.lopa.wire.WireLap
 import com.lopa.wire.WirePoint
 import com.lopa.wire.WireRecording
 import com.lopa.wire.WireSplit
@@ -56,6 +57,8 @@ class ApiTest {
           WirePoint(0, 0, 1_000, -6.2186123456789, 106.8022987654321, 12.5, 4.2f, 2.9f),
           WirePoint(1, 1_000, 2_000, -6.2187, 106.8023, null, 3.79f, null),
         ),
+      workout = """{"type":"intervals","repeats":4}""",
+      laps = listOf(WireLap("WARM_UP", 1_000.25, 330_000), WireLap("REPEAT", 234.3, 70_000)),
     )
 
   private val goal = WireItem("time-goal", "FIVE_KM", updatedAtMs = 10, body = """{"movingMs":1500000}""")
@@ -133,7 +136,8 @@ class ApiTest {
     assertEquals(20_000, left.deletedAtMs)
     assertEquals(null, left.name)
     assertEquals(null, left.feel)
-    assertTrue(left.points.isEmpty() && left.splits.isEmpty())
+    assertEquals(null, left.workout)
+    assertTrue(left.points.isEmpty() && left.splits.isEmpty() && left.laps.isEmpty())
     database.connection.use {
       val rows = it.createStatement().executeQuery("SELECT count(*) FROM track")
       rows.next()
@@ -148,7 +152,8 @@ class ApiTest {
     listOf(run, later, gone).forEach { send(it) }
     assertEquals(listOf(run.id, later.id, gone.id), list().map { it.id })
     assertEquals(listOf(later.id, gone.id), list(since = 10_000).map { it.id })
-    assertEquals(later.copy(points = emptyList(), splits = emptyList()), list(since = 10_000).first())
+    val summary = later.copy(points = emptyList(), splits = emptyList(), laps = emptyList())
+    assertEquals(summary, list(since = 10_000).first())
     assertEquals(HttpStatusCode.BadRequest, read("/v1/recordings?since=yesterday").status)
   }
 

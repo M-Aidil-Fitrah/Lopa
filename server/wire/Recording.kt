@@ -6,7 +6,10 @@ import kotlinx.serialization.json.Json
 // These names are what lies in the database of the server. A new one needs a default, and an old
 // one never changes its meaning, because phone and server are not updated at the same moment.
 
-/** One finished run or walk. A summary has no [splits] and [points], and neither has a deleted one. */
+/**
+ * One finished run or walk. A summary has no [splits], [laps] and [points], and neither has a
+ * deleted one. Only the phone reads [workout], which is JSON.
+ */
 @Serializable
 data class WireRecording(
   val id: String,
@@ -24,9 +27,13 @@ data class WireRecording(
   val feel: String? = null,
   val splits: List<WireSplit> = emptyList(),
   val points: List<WirePoint> = emptyList(),
+  val workout: String? = null,
+  val laps: List<WireLap> = emptyList(),
 )
 
 @Serializable data class WireSplit(val km: Int, val movingMs: Long)
+
+@Serializable data class WireLap(val kind: String, val distanceM: Double, val movingMs: Long)
 
 @Serializable
 data class WirePoint(
