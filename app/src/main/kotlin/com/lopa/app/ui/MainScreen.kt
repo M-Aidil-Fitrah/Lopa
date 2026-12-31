@@ -50,6 +50,8 @@ fun MainRoute(
   onDayGoal: () -> Unit,
   onTraining: () -> Unit,
   onRoutes: () -> Unit,
+  onBadges: () -> Unit,
+  onRecap: () -> Unit,
   onDraw: () -> Unit,
   onMeasure: () -> Unit,
 ) {
@@ -74,7 +76,7 @@ fun MainRoute(
             onTraining,
           )
         Tab.HISTORY -> HistoryRoute(onOpen)
-        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal, onTraining, onRoutes)
+        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal, onTraining, onRoutes, onBadges, onRecap)
         Tab.MAP -> MapRoute(onDraw, onMeasure)
       }
     }

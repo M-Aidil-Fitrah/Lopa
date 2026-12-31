@@ -73,9 +73,9 @@ fun BigButton(
   enabled: Boolean = true,
   height: Dp = 64.dp,
   @DrawableRes icon: Int? = null,
+  ink: Color = if (color == Palette.raised || color == Color.Transparent) Palette.text else Palette.onBright,
 ) {
-  val quiet = color == Palette.raised || color == Color.Transparent
-  val ink = if (!enabled) Palette.textFaint else if (quiet) Palette.text else Palette.onBright
+  val shown = if (enabled) ink else Palette.textFaint
   Row(
     modifier
       .fillMaxWidth()
@@ -86,10 +86,10 @@ fun BigButton(
     Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     Alignment.CenterVertically,
   ) {
-    if (icon != null) LopaIcon(icon, 20.dp, ink)
+    if (icon != null) LopaIcon(icon, 20.dp, shown)
     Text(
       text,
-      color = ink,
+      color = shown,
       textAlign = TextAlign.Center,
       style = MaterialTheme.typography.titleLarge,
     )

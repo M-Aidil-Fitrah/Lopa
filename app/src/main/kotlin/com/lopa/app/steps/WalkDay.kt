@@ -89,6 +89,28 @@ fun streakOn(
   return Streak(now, longestSince, best)
 }
 
+/** The streak that is going on. A day that is not over yet does not end it. */
+fun streakNow(
+  today: LocalDate,
+  days: Map<LocalDate, StepDay>,
+  recordings: List<RecordingEntity>,
+  goal: Int,
+  zone: ZoneId,
+): Streak {
+  val counted = Counted(days, recordings, zone)
+  streakOn(today, days, recordings, goal, zone)?.let { return it }
+  val yesterday = today.minusDays(1)
+  streakOn(yesterday, days, recordings, goal, zone)?.let { return it }
+  var best = 0
+  var at = yesterday
+  while (at >= counted.first) {
+    val before = counted.streakUntil(at, goal)
+    best = maxOf(best, before)
+    at = at.minusDays(maxOf(before, 1).toLong())
+  }
+  return Streak(0, null, best)
+}
+
 private class Counted(
   private val days: Map<LocalDate, StepDay>,
   recordings: List<RecordingEntity>,

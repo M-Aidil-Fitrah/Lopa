@@ -98,6 +98,20 @@ class WalkDayTest {
   }
 
   @Test
+  fun theStreakNowIsNotOverBeforeTheDayIs() {
+    fun now(vararg reached: Int): Pair<Int, Int> {
+      val days = (0..80).associate { today.minusDays(it.toLong()) to counted(9 to if (it in reached) 8_000 else 100) }
+      return streakNow(today, days, emptyList(), 8_000, zone).let { it.days to it.best }
+    }
+    assertEquals(3 to 3, now(0, 1, 2))
+    assertEquals(2 to 2, now(1, 2))
+    assertEquals(0 to 4, now(5, 6, 7, 8))
+    assertEquals(1 to 4, now(0, 5, 6, 7, 8))
+    assertEquals(0 to 0, now())
+    assertEquals(0, streakNow(today, emptyMap(), emptyList(), 8_000, zone).days)
+  }
+
+  @Test
   fun aDayIsMeasuredByTheGoalItHad() {
     val easy = counted(12 to 5_000, goal = 5_000)
     assertEquals(1, walkDay(mapOf(today.minusDays(1) to easy)).streak)

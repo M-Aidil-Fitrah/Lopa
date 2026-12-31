@@ -51,6 +51,10 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object SyncPreferences : NavKey
 
+@Serializable data object Badges : NavKey
+
+@Serializable data object YearRecap : NavKey
+
 /** Runs from a watch or from Strava. */
 @Serializable data object ImportRuns : NavKey
 

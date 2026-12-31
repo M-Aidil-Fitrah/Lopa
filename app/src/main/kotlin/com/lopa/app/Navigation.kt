@@ -14,7 +14,9 @@ import com.lopa.app.data.ActivityType
 import com.lopa.app.record.RunStatus
 import com.lopa.app.training.SessionKind
 import com.lopa.app.ui.MainRoute
+import com.lopa.app.ui.progress.BadgesRoute
 import com.lopa.app.ui.progress.GoalRoute
+import com.lopa.app.ui.progress.RecapRoute
 import com.lopa.app.ui.purpose.PurposeRoute
 import com.lopa.app.ui.record.RecordRoute
 import com.lopa.app.ui.recording.DetailRoute
@@ -71,6 +73,8 @@ fun MainNavigation() {
             onDayGoal = { screens.open(key, EditDayGoal) },
             onTraining = { screens.open(key, Training) },
             onRoutes = { screens.open(key, Routes) },
+            onBadges = { screens.open(key, Badges) },
+            onRecap = { screens.open(key, YearRecap) },
             onDraw = { screens.open(key, DrawRoute()) },
             onMeasure = { screens.open(key, MeasureDistance) },
           )
@@ -151,6 +155,8 @@ fun MainNavigation() {
           )
         }
         entry<ShoeDetail> { key -> ShoeRoute(key.id, onClose = { screens.close(key) }) }
+        entry<Badges> { key -> BadgesRoute(onBack = { screens.close(key) }) }
+        entry<YearRecap> { key -> RecapRoute(onClose = { screens.close(key) }) }
         entry<ImportRuns> { key -> ImportRoute(onBack = { screens.close(key) }) }
         entry<BackupPreferences> { key ->
           BackupRoute(

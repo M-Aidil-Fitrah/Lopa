@@ -254,15 +254,15 @@ private fun DrawScope.drawCropped(picture: ImageBitmap) {
   )
 }
 
-private fun brand(pixels: Float) = Look(pixels, Numbers.brand)
+internal fun brand(pixels: Float) = Look(pixels, Numbers.brand)
 
-private fun small(pixels: Float, weight: FontWeight = FontWeight.Medium) =
+internal fun small(pixels: Float, weight: FontWeight = FontWeight.Medium) =
   Look(pixels, TextStyle(fontWeight = weight, fontFamily = barlow))
 
 /** A style whose size is in pixels, so a card looks the same whatever the phone is set to. */
-private class Look(val pixels: Float, val style: TextStyle)
+internal class Look(val pixels: Float, val style: TextStyle)
 
-private fun TextMeasurer.line(on: DrawScope, words: String, look: Look, color: Color): TextLayoutResult =
+internal fun TextMeasurer.line(on: DrawScope, words: String, look: Look, color: Color): TextLayoutResult =
   measure(
     words,
     with(on) {
@@ -279,7 +279,7 @@ private fun TextMeasurer.line(on: DrawScope, words: String, look: Look, color: C
   )
 
 /** As large as [pixels], or as fits into [width]. */
-private fun TextMeasurer.fitting(on: DrawScope, words: String, pixels: Float, width: Float, color: Color) =
+internal fun TextMeasurer.fitting(on: DrawScope, words: String, pixels: Float, width: Float, color: Color) =
   line(on, words, brand(pixels), color).let {
     if (it.size.width <= width) it
     else line(on, words, brand(pixels * width / it.size.width), color)
@@ -291,12 +291,15 @@ internal fun pictureOf(
   card: ShareCard,
   content: ShareContent,
   choice: ShareChoice,
-): Bitmap {
+): Bitmap = pictureOf(context) { drawShareCard(card, content, choice, it) }
+
+/** Anything as a picture for a story. */
+internal fun pictureOf(context: Context, draw: DrawScope.(TextMeasurer) -> Unit): Bitmap {
   val picture = ImageBitmap(PICTURE_WIDTH, PICTURE_HEIGHT)
   val density = Density(1f)
   val text = TextMeasurer(createFontFamilyResolver(context), density, LayoutDirection.Ltr)
   CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(picture), Size(PICTURE_WIDTH.toFloat(), PICTURE_HEIGHT.toFloat())) {
-    drawShareCard(card, content, choice, text)
+    draw(text)
   }
   return picture.asAndroidBitmap()
 }

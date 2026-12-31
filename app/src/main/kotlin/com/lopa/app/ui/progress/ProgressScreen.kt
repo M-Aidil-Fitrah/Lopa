@@ -54,6 +54,8 @@ import com.lopa.app.format.formatPace
 import com.lopa.app.format.formatPartOfMonth
 import com.lopa.app.format.formatRecordDate
 import com.lopa.app.format.formatRoundKm
+import com.lopa.app.format.formatWholeKm
+import com.lopa.app.progress.Badge
 import com.lopa.app.progress.PaceTrend
 import com.lopa.app.progress.TimeGoal
 import com.lopa.app.progress.TrendSpan
@@ -61,7 +63,9 @@ import com.lopa.app.progress.estimates
 import com.lopa.app.progress.newRecord
 import com.lopa.app.progress.paceTrend
 import com.lopa.app.progress.progressOf
+import com.lopa.app.progress.recapOf
 import com.lopa.app.progress.recordsOf
+import com.lopa.app.progress.yearsOf
 import com.lopa.app.training.PLAN_WEEKS
 import com.lopa.app.training.TrainingPlan
 import com.lopa.app.ui.MainScreen
@@ -86,6 +90,8 @@ fun ProgressRoute(
   onGoal: (RaceDistance?) -> Unit,
   onTraining: () -> Unit,
   onRoutes: () -> Unit,
+  onBadges: () -> Unit,
+  onRecap: () -> Unit,
 ) {
   val app = LocalContext.current.applicationContext as LopaApp
   val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
@@ -109,10 +115,13 @@ fun ProgressRoute(
     regular.size,
     regular.sumOf { it.tracks.size },
     own.size,
+    rememberBadges(recordings).orEmpty(),
     onOpen,
     onGoal,
     onTraining,
     onRoutes,
+    onBadges,
+    onRecap,
   )
 }
 
@@ -127,10 +136,13 @@ private fun ProgressScreen(
   regularRoutes: Int = 0,
   regularTimes: Int = 0,
   ownRoutes: Int = 0,
+  badges: List<Badge> = emptyList(),
   onOpen: (String) -> Unit = {},
   onGoal: (RaceDistance?) -> Unit = {},
   onTraining: () -> Unit = {},
   onRoutes: () -> Unit = {},
+  onBadges: () -> Unit = {},
+  onRecap: () -> Unit = {},
 ) {
   val zone = ZoneId.systemDefault()
   var span by rememberSaveable { mutableStateOf(TrendSpan.EIGHT_WEEKS) }
@@ -173,6 +185,7 @@ private fun ProgressScreen(
       item { Records(efforts, today, zone, nowMs, side.padding(top = 12.dp), onOpen) }
       item { Estimates(estimates, side.padding(top = 12.dp)) }
     }
+    item { NewGoal(side.padding(top = 12.dp)) { onGoal(null) } }
     item {
       Others(side.padding(top = 12.dp)) {
         Other(
@@ -190,9 +203,18 @@ private fun ProgressScreen(
             onRoutes,
           )
         }
+        Other(R.drawable.ic_badge, stringResource(R.string.badges), badgesText(badges), onBadges)
+        if (recordings.isNotEmpty()) {
+          val recap = remember(recordings, zone) { recapOf(recordings, yearsOf(recordings, zone).last(), zone) }
+          Other(
+            R.drawable.ic_progress,
+            stringResource(R.string.recap_of, recap.year),
+            stringResource(R.string.km_in_a_year, formatWholeKm(recap.distanceM)),
+            onRecap,
+          )
+        }
       }
     }
-    item { NewGoal(side.padding(top = 20.dp)) { onGoal(null) } }
   }
 }
 
@@ -296,6 +318,14 @@ private fun planText(plan: TrainingPlan?, today: LocalDate): String {
     today < plan.monday -> stringResource(R.string.starts_on, formatDay(plan.monday))
     else -> stringResource(R.string.plan_over)
   }
+}
+
+@Composable
+private fun badgesText(badges: List<Badge>): String {
+  val earned = badges.count { it.earnedAtMs != null }
+  val near = badges.count { it.isNear }
+  return if (near > 0) stringResource(R.string.badges_earned_and_near, earned, near)
+  else stringResource(R.string.badges_earned, earned)
 }
 
 @Composable

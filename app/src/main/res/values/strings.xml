@@ -620,4 +620,38 @@
     <string name="gpx_saved">GPX tersimpan</string>
     <string name="gpx_failed">GPX tidak bisa disimpan</string>
     <string name="delete_recording">Hapus rekaman</string>
+
+    <string name="badges">Lencana</string>
+    <string name="badges_earned">%1$d didapat</string>
+    <string name="badges_earned_and_near">%1$d didapat, %2$d lagi dekat</string>
+    <string name="streak_and_best">beruntun, terbaikmu %1$d hari</string>
+    <string name="streak_is_best">beruntun, ini yang terpanjang</string>
+    <string name="streak_how">beruntun mencapai target langkah</string>
+    <string name="badge_first">%1$s pertama</string>
+    <string name="badge_record">Rekor %1$s</string>
+    <string name="badge_early">Anak fajar</string>
+    <string name="badge_walk">Jalan 10 km</string>
+    <string name="badge_month">100 km sebulan</string>
+    <string name="badge_under">Di bawah %1$s</string>
+    <string name="early_runs">%1$d lari sebelum 05.30</string>
+    <string name="early_runs_left">%1$d dari %2$d lari sebelum 05.30</string>
+    <string name="km_of_month">%1$s dari %2$s km</string>
+    <string name="farthest_yet">terjauh %1$s km</string>
+    <string name="not_yet">belum pernah</string>
+    <string name="never_run">%1$s belum pernah</string>
+    <string name="still_too_slow">%1$s, kurang %2$s</string>
+
+    <string name="recap_of">Rekap %1$d</string>
+    <string name="km_in_a_year">%1$s km setahun</string>
+    <string name="your_year">Tahunmu, %1$d</string>
+    <string name="my_year">Tahunku, %1$d</string>
+    <string name="km_run">km berlari</string>
+    <string name="km_walked">km berjalan</string>
+    <string name="times_run">kali lari</string>
+    <string name="times_walked">kali jalan</string>
+    <string name="hours">%1$s jam</string>
+    <string name="on_the_road">di jalan</string>
+    <string name="on_foot">berjalan kaki</string>
+    <string name="best_month">%1$s paling jauh, %2$s\u00A0km</string>
+    <string name="share_recap">Bagikan rekap</string>
 </resources>

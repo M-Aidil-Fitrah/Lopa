@@ -85,6 +85,16 @@ fun formatRecordDate(ms: Long, today: LocalDate, zone: ZoneId, todayWord: String
   }
 }
 
+/** "12 Okt" */
+fun formatShortRecordDate(ms: Long, today: LocalDate, zone: ZoneId, todayWord: String): String {
+  val date = at(ms, zone).toLocalDate()
+  return when {
+    date == today -> todayWord
+    date.year == today.year -> dayMonth.format(date)
+    else -> dayMonthYear.format(date)
+  }
+}
+
 /** "9 Nov" */
 fun formatShortDay(date: LocalDate): String = dayMonth.format(date)
 
