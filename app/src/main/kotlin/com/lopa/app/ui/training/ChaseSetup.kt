@@ -1,9 +1,6 @@
 package com.lopa.app.ui.training
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,10 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +29,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -56,11 +49,11 @@ import com.lopa.app.training.paceChoices
 import com.lopa.app.ui.kilo.MovingKilo
 import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.Pill
+import com.lopa.app.ui.progress.nameOf
 import com.lopa.app.ui.progress.previewEfforts
 import com.lopa.app.ui.progress.previewRuns
 import com.lopa.app.ui.progress.previewToday
 import com.lopa.app.ui.recording.nameOf
-import com.lopa.app.ui.progress.nameOf
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
@@ -173,33 +166,6 @@ private fun detail(choice: PaceChoice, today: LocalDate): String =
         "${nameOf(it)}, ${stringResource(R.string.kilometres, formatDistanceKm(it.distanceM))}"
       }
   }
-
-@Composable
-private fun ChoiceRow(
-  picked: Boolean,
-  title: String,
-  detail: String,
-  onPick: () -> Unit,
-  end: @Composable () -> Unit,
-) {
-  Row(
-    Modifier.fillMaxWidth()
-      .selectable(picked, role = Role.RadioButton, onClick = onPick)
-      .heightIn(min = 64.dp)
-      .padding(start = 20.dp, end = 16.dp),
-    Arrangement.spacedBy(14.dp),
-    Alignment.CenterVertically,
-  ) {
-    val ring by animateColorAsState(if (picked) Palette.amber else Palette.lane)
-    val dot by animateDpAsState(if (picked) 7.dp else 1.dp)
-    Spacer(Modifier.size(22.dp).border(if (picked) dot else 2.dp, ring, CircleShape))
-    Column(Modifier.weight(1f)) {
-      Text(title, color = Palette.text, style = MaterialTheme.typography.titleMedium)
-      Text(detail, color = Palette.textSecond, style = MaterialTheme.typography.bodyMedium)
-    }
-    end()
-  }
-}
 
 /** Kilo is already on the way, with the runner behind. */
 @Composable

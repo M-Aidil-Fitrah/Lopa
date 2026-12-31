@@ -3,6 +3,9 @@ package com.lopa.app.settings
 import android.content.Context
 import androidx.core.content.edit
 import com.lopa.app.data.ActivityType
+import com.lopa.app.route.FollowedRoute
+import com.lopa.app.route.routeOf
+import com.lopa.app.route.toText
 import com.lopa.app.steps.Sitting
 import com.lopa.app.training.Chase
 import com.lopa.app.training.Intervals
@@ -89,6 +92,24 @@ class Settings(context: Context) {
   val intervals = Kept("intervals", { it as? Intervals ?: Intervals() })
   val chase = Kept("chase", { it as? Chase })
   val stepGoal = Kept("stepGoal", { it as? StepGoal })
+
+  private val followed =
+    MutableStateFlow(
+      prefs.getString("guideLine", null)?.let(::routeOf)?.takeIf { it.size > 1 }?.let {
+        FollowedRoute(prefs.getString("guideName", null).orEmpty(), it)
+      }
+    )
+
+  /** The route to follow in the next recording, or in the one that goes on. */
+  val guide: StateFlow<FollowedRoute?> = followed.asStateFlow()
+
+  fun follow(route: FollowedRoute?) {
+    prefs.edit {
+      putString("guideName", route?.name)
+      putString("guideLine", route?.route?.toText())
+    }
+    followed.value = route
+  }
 
   /** A workout, or null when there is none. */
   inner class Kept<T : Workout?>(private val key: String, read: (Workout?) -> T) {

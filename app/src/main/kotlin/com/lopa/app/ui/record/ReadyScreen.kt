@@ -33,6 +33,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,7 @@ import com.lopa.app.permission.Missing
 import com.lopa.app.permission.canStart
 import com.lopa.app.record.GpsPoint
 import com.lopa.app.record.MAX_ACCURACY_M
+import com.lopa.app.route.FollowedRoute
 import com.lopa.app.training.Intervals
 import com.lopa.app.training.StepGoal
 import com.lopa.app.ui.map.LiveMap
@@ -74,6 +76,8 @@ internal fun ReadyScreen(
   intervals: Intervals = Intervals(),
   chasePace: Int? = null,
   stepGoal: StepGoal? = null,
+  guide: FollowedRoute? = null,
+  hasRoutes: Boolean = false,
   onSetUp: (SetUpStep) -> Unit = {},
   onPick: (ActivityType) -> Unit = {},
   onVoice: (Boolean) -> Unit = {},
@@ -96,6 +100,7 @@ internal fun ReadyScreen(
       start = start,
       top = 96.dp,
       bottom = with(density) { cardHeight.toDp() },
+      planned = guide?.route.orEmpty(),
     )
     Row(
       Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 4.dp),
@@ -168,6 +173,16 @@ internal fun ReadyScreen(
             }
           }
           val tint = if (activity == ActivityType.RUN) Palette.amber else Palette.walk
+          if (hasRoutes) {
+            Choice(
+              R.drawable.ic_map,
+              stringResource(R.string.route),
+              guide?.name ?: stringResource(R.string.no_route),
+              tint,
+            ) {
+              onSetUp(SetUpStep.ROUTE)
+            }
+          }
           Option(R.drawable.ic_sound, stringResource(R.string.voice), voice, tint, activity.color, onVoice)
           Option(
             R.drawable.ic_pause,
@@ -320,6 +335,8 @@ private fun ReadyPreview() = LopaTheme {
     voice = true,
     autoPause = true,
     chasePace = 300,
+    guide = FollowedRoute("Keliling taman", emptyList()),
+    hasRoutes = true,
   )
 }
 

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -84,12 +85,15 @@ fun ProgressRoute(
   onOpen: (String) -> Unit,
   onGoal: (RaceDistance?) -> Unit,
   onTraining: () -> Unit,
+  onRoutes: () -> Unit,
 ) {
   val app = LocalContext.current.applicationContext as LopaApp
   val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
   val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(null)
   val goals by app.goals.times.collectAsStateWithLifecycle(null)
   val plan by app.plans.plan.collectAsStateWithLifecycle(null)
+  val regular by app.tracks.regular.collectAsStateWithLifecycle(emptyList())
+  val own by app.routes.all.collectAsStateWithLifecycle(emptyList())
   var today by remember { mutableStateOf(LocalDate.now()) }
   LifecycleResumeEffect(Unit) {
     today = LocalDate.now()
@@ -102,9 +106,13 @@ fun ProgressRoute(
     today,
     System.currentTimeMillis(),
     plan,
+    regular.size,
+    regular.sumOf { it.tracks.size },
+    own.size,
     onOpen,
     onGoal,
     onTraining,
+    onRoutes,
   )
 }
 
@@ -116,9 +124,13 @@ private fun ProgressScreen(
   today: LocalDate,
   nowMs: Long,
   plan: TrainingPlan? = null,
+  regularRoutes: Int = 0,
+  regularTimes: Int = 0,
+  ownRoutes: Int = 0,
   onOpen: (String) -> Unit = {},
   onGoal: (RaceDistance?) -> Unit = {},
   onTraining: () -> Unit = {},
+  onRoutes: () -> Unit = {},
 ) {
   val zone = ZoneId.systemDefault()
   var span by rememberSaveable { mutableStateOf(TrendSpan.EIGHT_WEEKS) }
@@ -161,7 +173,25 @@ private fun ProgressScreen(
       item { Records(efforts, today, zone, nowMs, side.padding(top = 12.dp), onOpen) }
       item { Estimates(estimates, side.padding(top = 12.dp)) }
     }
-    item { Others(plan, today, side.padding(top = 12.dp), onTraining) }
+    item {
+      Others(side.padding(top = 12.dp)) {
+        Other(
+          R.drawable.ic_flag,
+          stringResource(R.string.training_plan),
+          planText(plan, today),
+          onTraining,
+        )
+        if (regularRoutes + ownRoutes > 0) {
+          Other(
+            R.drawable.ic_map,
+            stringResource(if (regularRoutes > 0) R.string.regular_routes else R.string.routes),
+            if (regularRoutes > 0) stringResource(R.string.routes_and_runs, regularRoutes, regularTimes)
+            else stringResource(R.string.own_routes_count, ownRoutes),
+            onRoutes,
+          )
+        }
+      }
+    }
     item { NewGoal(side.padding(top = 20.dp)) { onGoal(null) } }
   }
 }
@@ -246,31 +276,25 @@ private fun Spans(span: TrendSpan, modifier: Modifier, onPick: (TrendSpan) -> Un
 
 /** The other places to go from here, with what is there. */
 @Composable
-private fun Others(
-  plan: TrainingPlan?,
-  today: LocalDate,
-  modifier: Modifier,
-  onTraining: () -> Unit,
-) {
+private fun Others(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
   Column(
     modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(28.dp))
       .background(Palette.surface)
-      .padding(vertical = 8.dp)
-  ) {
-    val week = plan?.weekOn(today)
-    Other(
-      R.drawable.ic_flag,
-      stringResource(R.string.training_plan),
-      when {
-        plan == null -> stringResource(R.string.no_plan)
-        week != null -> stringResource(R.string.week_of, week, PLAN_WEEKS)
-        today < plan.monday -> stringResource(R.string.starts_on, formatDay(plan.monday))
-        else -> stringResource(R.string.plan_over)
-      },
-      onTraining,
-    )
+      .padding(vertical = 8.dp),
+    content = content,
+  )
+}
+
+@Composable
+private fun planText(plan: TrainingPlan?, today: LocalDate): String {
+  val week = plan?.weekOn(today)
+  return when {
+    plan == null -> stringResource(R.string.no_plan)
+    week != null -> stringResource(R.string.week_of, week, PLAN_WEEKS)
+    today < plan.monday -> stringResource(R.string.starts_on, formatDay(plan.monday))
+    else -> stringResource(R.string.plan_over)
   }
 }
 
@@ -449,7 +473,15 @@ private fun ProgressPreview(
   goals: List<TimeGoal> = listOf(TimeGoal(RaceDistance.FIVE_KM, 1_500_000)),
 ) = LopaTheme {
   MainScreen(ActivityType.RUN, onRecord = {}, first = Tab.PROGRESS) {
-    ProgressScreen(runs, efforts, goals, previewToday, previewRuns.last().startedAtMs)
+    ProgressScreen(
+      runs,
+      efforts,
+      goals,
+      previewToday,
+      previewRuns.last().startedAtMs,
+      regularRoutes = 3,
+      regularTimes = 28,
+    )
   }
 }
 

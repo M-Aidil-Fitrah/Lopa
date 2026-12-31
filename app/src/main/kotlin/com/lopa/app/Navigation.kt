@@ -20,6 +20,10 @@ import com.lopa.app.ui.record.RecordRoute
 import com.lopa.app.ui.recording.DetailRoute
 import com.lopa.app.ui.recording.EditRoute
 import com.lopa.app.ui.recording.SaveRoute
+import com.lopa.app.ui.route.DrawRouteRoute
+import com.lopa.app.ui.route.MeasureRoute
+import com.lopa.app.ui.route.RegularRouteRoute
+import com.lopa.app.ui.route.RoutesRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
 import com.lopa.app.ui.training.DayGoalRoute
@@ -62,6 +66,9 @@ fun MainNavigation() {
             onWeekGoal = { screens.open(key, EditWeekGoal) },
             onDayGoal = { screens.open(key, EditDayGoal) },
             onTraining = { screens.open(key, Training) },
+            onRoutes = { screens.open(key, Routes) },
+            onDraw = { screens.open(key, DrawRoute()) },
+            onMeasure = { screens.open(key, MeasureDistance) },
           )
         }
         entry<ChoosePurpose> { key ->
@@ -73,6 +80,34 @@ fun MainNavigation() {
         entry<EditWeekGoal> { key -> GoalRoute(null, weekly = true, onClose = { screens.close(key) }) }
         entry<EditDayGoal> { key -> DayGoalRoute(onClose = { screens.close(key) }) }
         entry<Record> { key -> RecordRoute(key.workout, onClose = { screens.close(key) }) }
+        entry<DrawRoute> { key ->
+          DrawRouteRoute(
+            key.id,
+            onRecord = { screens.open(key, Record()) },
+            onSaved = { if (key.id == null) screens.replace(key, Routes) else screens.close(key) },
+            onClose = { screens.close(key) },
+          )
+        }
+        entry<MeasureDistance> { key ->
+          MeasureRoute(
+            onIntervals = {
+              app.settings.pick(ActivityType.RUN)
+              screens.open(key, Record(it))
+            },
+            onClose = { screens.close(key) },
+          )
+        }
+        entry<Routes> { key ->
+          RoutesRoute(
+            onRegular = { screens.open(key, RegularRouteDetail(it)) },
+            onOwn = { screens.open(key, DrawRoute(it)) },
+            onDraw = { screens.open(key, DrawRoute()) },
+            onBack = { screens.close(key) },
+          )
+        }
+        entry<RegularRouteDetail> { key ->
+          RegularRouteRoute(key.id, onBack = { screens.close(key) })
+        }
         entry<Training> { key ->
           PlanRoute(
             onStart = {

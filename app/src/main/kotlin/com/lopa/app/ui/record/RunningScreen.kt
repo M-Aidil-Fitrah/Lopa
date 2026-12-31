@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +39,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,7 @@ import com.lopa.app.ui.parts.Figure
 import com.lopa.app.ui.parts.GlassSource
 import com.lopa.app.ui.parts.HugeFigure
 import com.lopa.app.ui.parts.KilometreBar
+import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.RoundButton
 import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.glass
@@ -93,6 +98,8 @@ internal fun RunningScreen(
   position: GpsPoint?,
   voice: Boolean,
   weightKg: Int? = null,
+  planned: List<RoutePoint> = emptyList(),
+  offRoute: Boolean = false,
   onVoice: (Boolean) -> Unit = {},
   onPause: () -> Unit = {},
   onResume: () -> Unit = {},
@@ -133,7 +140,7 @@ internal fun RunningScreen(
         }
       Face.CHASE ->
         (run.workout as? Chase)?.let { ChaseFace(run, it, { middle(null) }, { bottom(null) }) }
-      Face.MAP -> MapFace(run, route, position, locked, middle, bottom)
+      Face.MAP -> MapFace(run, route, position, planned, offRoute, locked, middle, bottom)
       Face.KILOMETRE -> KilometreScreen(run, cheering::end) { bottom(null) }
       Face.PAUSED -> PausedScreen(run, locked, { locked = false }, onResume, onFinish)
     }
@@ -304,6 +311,8 @@ private fun MapFace(
   run: RunState,
   route: List<RoutePoint>,
   position: GpsPoint?,
+  planned: List<RoutePoint>,
+  offRoute: Boolean,
   locked: Boolean,
   middle: @Composable (GlassSource?) -> Unit,
   bottom: @Composable (GlassSource?) -> Unit,
@@ -319,14 +328,16 @@ private fun MapFace(
       Modifier.fillMaxSize().behindGlass(glass),
       top = 232.dp,
       bottom = 196.dp,
+      planned = planned,
     )
     Column(Modifier.fillMaxSize()) {
       TopRow(run) { middle(glass) }
       MapFigures(run, glass)
       Row(
-        Modifier.fillMaxWidth().padding(top = 16.dp, end = 20.dp).weight(1f),
-        Arrangement.End,
+        Modifier.fillMaxWidth().padding(top = 16.dp, start = 20.dp, end = 20.dp).weight(1f)
       ) {
+        if (offRoute) OffRoute(glass)
+        Spacer(Modifier.weight(1f))
         if (!map.following && !locked) {
           RoundButton(
             R.drawable.ic_gps,
@@ -350,6 +361,25 @@ private fun MapFace(
       bottom(glass)
     }
     if (locked) Shield(Modifier.padding(bottom = 140.dp))
+  }
+}
+
+@Composable
+private fun OffRoute(glass: GlassSource) {
+  Row(
+    Modifier.height(52.dp)
+      .glass(glass, 26.dp)
+      .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+      .padding(horizontal = 16.dp),
+    Arrangement.spacedBy(8.dp),
+    Alignment.CenterVertically,
+  ) {
+    LopaIcon(R.drawable.ic_map, 20.dp, Palette.amber)
+    Text(
+      stringResource(R.string.off_route),
+      color = Palette.text,
+      style = MaterialTheme.typography.titleMedium,
+    )
   }
 }
 
@@ -445,6 +475,8 @@ private fun MapPreview() = LopaTheme {
     previewRun.copy(distanceFromSteps = true, signal = GpsSignal.LOST),
     emptyList(),
     previewPoint,
+    emptyList(),
+    true,
     false,
     { NumbersOrMap(true, it) {} },
     { Controls(true, {}, {}, {}, glass = it) },

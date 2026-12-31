@@ -14,6 +14,17 @@ import kotlinx.serialization.Serializable
 /** Recording, with a [workout] from the plan or none yet. */
 @Serializable data class Record(val workout: Workout? = null) : NavKey
 
+/** Draws a new route, or changes the one with [id]. */
+@Serializable data class DrawRoute(val id: String? = null) : NavKey
+
+@Serializable data object MeasureDistance : NavKey
+
+/** The routes that are taken often, and the ones that were drawn. */
+@Serializable data object Routes : NavKey
+
+/** The route whose first recording is [id]. */
+@Serializable data class RegularRouteDetail(val id: String) : NavKey
+
 /** The plan of eight weeks. */
 @Serializable data object Training : NavKey
 

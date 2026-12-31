@@ -50,6 +50,7 @@ enum class Tab(@param:StringRes val label: Int, @param:DrawableRes val icon: Int
   HOME(R.string.home, R.drawable.ic_home),
   HISTORY(R.string.history, R.drawable.ic_history),
   PROGRESS(R.string.progress, R.drawable.ic_progress),
+  MAP(R.string.map, R.drawable.ic_map),
 }
 
 /** How much a list needs at its end to scroll clear of the bar. */
@@ -79,7 +80,13 @@ fun NavBar(
           Column(
             Modifier.weight(1f)
               .fillMaxHeight()
-              .then(if (tab == Tab.PROGRESS) Modifier.tourStop(TourStop.PROGRESS) else Modifier)
+              .then(
+                when (tab) {
+                  Tab.PROGRESS -> Modifier.tourStop(TourStop.PROGRESS)
+                  Tab.MAP -> Modifier.tourStop(TourStop.MAP)
+                  else -> Modifier
+                }
+              )
               .clip(RoundedCornerShape(28.dp))
               .selectable(tab == open, role = Role.Tab) { onOpen(tab) },
             Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

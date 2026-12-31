@@ -23,6 +23,10 @@ fun formatRoundKm(meters: Double): String {
   return if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10},${tenths % 10}"
 }
 
+/** "7,5", or without tenths from a hundred kilometres. */
+fun formatWholeKm(meters: Double): String =
+  if (meters < 100_000) formatRoundKm(meters) else formatCount((meters / 1000).roundToInt())
+
 /** "1:12" for an hour and twelve minutes. */
 fun formatHours(ms: Long): String = "${ms / 3_600_000}:${twoDigits(ms / 60_000 % 60)}"
 

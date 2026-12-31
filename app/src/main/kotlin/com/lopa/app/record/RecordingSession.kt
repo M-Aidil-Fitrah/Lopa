@@ -33,6 +33,15 @@ class RecordingSession {
     if (addToSegment != null) way.value += RoutePoint(addToSegment, point.lat, point.lon)
   }
 
+  private val away = MutableStateFlow(false)
+
+  /** The runner has left the route they wanted to follow. */
+  val offRoute: StateFlow<Boolean> = away.asStateFlow()
+
+  fun leaveRoute(isOff: Boolean) {
+    away.value = isOff
+  }
+
   private val finished = MutableStateFlow<String?>(null)
 
   /** The recording that was just finished and still waits for its name. */
@@ -51,5 +60,6 @@ class RecordingSession {
     current.value = RunState()
     way.value = emptyList()
     latest.value = null
+    away.value = false
   }
 }

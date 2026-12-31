@@ -82,6 +82,7 @@ import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
 import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
+import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
 import org.maplibre.android.style.layers.PropertyFactory.visibility
 import org.maplibre.android.style.layers.SymbolLayer
@@ -105,7 +106,8 @@ class LiveMapState {
 
 /**
  * The map around the runner, with the way so far. The runner is in the middle of what [top] and
- * [bottom] leave free. Until the first [position] it shows [start], or no map at all.
+ * [bottom] leave free, and [planned] is the route to follow. Until the
+ * first [position] it shows [start], or no map at all.
  */
 @Composable
 fun LiveMap(
@@ -117,6 +119,7 @@ fun LiveMap(
   start: GpsPoint? = null,
   top: Dp = 0.dp,
   bottom: Dp = 0.dp,
+  planned: List<RoutePoint> = emptyList(),
 ) {
   if (LocalInspectionMode.current) {
     MapStandIn(position, activity, modifier, top, bottom)
@@ -155,6 +158,7 @@ fun LiveMap(
     if (position == null && start != null) map?.openAt(start)
   }
   LaunchedEffect(map, route) { map?.showRoute(route) }
+  LaunchedEffect(map, planned) { map?.showPlanned(planned) }
   val moves = motionAllowed()
   LaunchedEffect(map, position, state.following) {
     val target = position ?: return@LaunchedEffect
@@ -164,7 +168,7 @@ fun LiveMap(
 
 /** The library's map view, started and stopped together with the screen. */
 @Composable
-private fun rememberMapView(): MapView {
+internal fun rememberMapView(): MapView {
   val context = LocalContext.current
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   val view =
@@ -221,6 +225,7 @@ private class RunnerMap(
   context: Context,
 ) {
   // Sending a long route to the map every second costs battery, so only its last part changes.
+  private val plannedSource = GeoJsonSource("route planned")
   private val settledSource = GeoJsonSource("route settled")
   private val growingSource = GeoJsonSource("route growing")
   private val runnerSource = GeoJsonSource("runner")
@@ -241,7 +246,7 @@ private class RunnerMap(
     val screen = context.resources.displayMetrics.densityDpi
     style.addImage("cone", picture(144.dp, density, screen) { drawCone() })
     style.addImage("runner", picture(64.dp, density, screen) { drawMarker(size.width, activity.color) })
-    listOf(accuracySource, settledSource, growingSource, runnerSource).forEach(style::addSource)
+    listOf(accuracySource, plannedSource, settledSource, growingSource, runnerSource).forEach(style::addSource)
     style.addLayer(
       FillLayer("accuracy area", accuracySource.id)
         .withProperties(fillColor(Palette.amber.toArgb()), fillOpacity(.2f))
@@ -252,6 +257,16 @@ private class RunnerMap(
           lineColor(Palette.amber.toArgb()),
           lineWidth(2f),
           lineDasharray(arrayOf(3f, 2.4f)),
+        )
+    )
+    style.addLayer(
+      LineLayer("route planned line", plannedSource.id)
+        .withProperties(
+          lineColor(Palette.cream.toArgb()),
+          lineOpacity(.55f),
+          lineWidth(6f),
+          lineCap(Property.LINE_CAP_ROUND),
+          lineJoin(Property.LINE_JOIN_ROUND),
         )
     )
     listOf("edge" to 11f, "line" to 7f).forEach { (part, width) ->
@@ -279,6 +294,8 @@ private class RunnerMap(
 
   fun openAt(start: GpsPoint) =
     map.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(start.lat, start.lon), CLOSE_ZOOM))
+
+  fun showPlanned(route: List<RoutePoint>) = plannedSource.setGeoJson(shapeOf(route))
 
   fun showRoute(route: List<RoutePoint>) {
     val settled = route.size / GROWING_POINTS * GROWING_POINTS
@@ -362,22 +379,19 @@ private const val METRES_PER_DEGREE = 111_320.0
 private const val CORNERS = 48
 private const val WIDEST_M = 300f
 
-private fun picture(
-  side: Dp,
+/** Draws an image for the map, [width] by [height]. */
+internal fun picture(
+  width: Dp,
   density: Density,
   dpi: Int,
+  height: Dp = width,
   draw: DrawScope.() -> Unit,
 ): Bitmap {
-  val pixels = with(density) { side.roundToPx() }
-  val image = ImageBitmap(pixels, pixels)
+  val across = with(density) { width.roundToPx() }
+  val down = with(density) { height.roundToPx() }
+  val image = ImageBitmap(across, down)
   CanvasDrawScope()
-    .draw(
-      density,
-      LayoutDirection.Ltr,
-      Canvas(image),
-      Size(pixels.toFloat(), pixels.toFloat()),
-      draw,
-    )
+    .draw(density, LayoutDirection.Ltr, Canvas(image), Size(across.toFloat(), down.toFloat()), draw)
   return image.asAndroidBitmap().apply { setDensity(dpi) }
 }
 
@@ -406,14 +420,7 @@ private fun MapStandIn(
   bottom: Dp,
 ) {
   BoxWithConstraints(
-    modifier.background(Palette.mapLand).drawBehind {
-      for (i in -2..8) {
-        val y = size.height * i / 6
-        drawLine(Palette.mapRoad, Offset(0f, y), Offset(size.width, y + size.width * .3f), 6.dp.toPx())
-        val x = size.width * i / 4
-        drawLine(Palette.mapRoad, Offset(x, 0f), Offset(x - size.height * .2f, size.height), 5.dp.toPx())
-      }
-    }
+    modifier.background(Palette.mapLand).drawBehind { drawStreets() }
   ) {
     if (position != null) {
       Box(
@@ -429,5 +436,15 @@ private fun MapStandIn(
           }
       )
     }
+  }
+}
+
+/** Something like a map, for where there is none. */
+internal fun DrawScope.drawStreets() {
+  for (i in -2..8) {
+    val y = size.height * i / 6
+    drawLine(Palette.mapRoad, Offset(0f, y), Offset(size.width, y + size.width * .3f), 6.dp.toPx())
+    val x = size.width * i / 4
+    drawLine(Palette.mapRoad, Offset(x, 0f), Offset(x - size.height * .2f, size.height), 5.dp.toPx())
   }
 }

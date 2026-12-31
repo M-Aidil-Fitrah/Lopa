@@ -2,7 +2,10 @@ package com.lopa.app.ui.training
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -183,3 +188,31 @@ private fun Step(@DrawableRes icon: Int, description: String, onStep: (() -> Uni
 
 private const val HOLD_MS = 420L
 private const val REPEAT_MS = 90L
+
+/** One of a few answers in a list, with something at its [end]. */
+@Composable
+internal fun ChoiceRow(
+  picked: Boolean,
+  title: String,
+  detail: String,
+  onPick: () -> Unit,
+  end: @Composable () -> Unit,
+) {
+  Row(
+    Modifier.fillMaxWidth()
+      .selectable(picked, role = Role.RadioButton, onClick = onPick)
+      .heightIn(min = 64.dp)
+      .padding(start = 20.dp, end = 16.dp),
+    Arrangement.spacedBy(14.dp),
+    Alignment.CenterVertically,
+  ) {
+    val ring by animateColorAsState(if (picked) Palette.amber else Palette.lane)
+    val dot by animateDpAsState(if (picked) 7.dp else 1.dp)
+    Spacer(Modifier.size(22.dp).border(if (picked) dot else 2.dp, ring, CircleShape))
+    Column(Modifier.weight(1f)) {
+      Text(title, color = Palette.text, style = MaterialTheme.typography.titleMedium)
+      Text(detail, color = Palette.textSecond, style = MaterialTheme.typography.bodyMedium)
+    }
+    end()
+  }
+}

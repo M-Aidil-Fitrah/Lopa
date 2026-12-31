@@ -32,6 +32,7 @@ import com.lopa.app.training.Intervals
 import com.lopa.app.training.SessionKind.INTERVALS
 import com.lopa.app.training.Workout
 import com.lopa.app.ui.kilo.set
+import com.lopa.app.ui.route.PickRoute
 import com.lopa.app.ui.training.ChaseSetup
 import com.lopa.app.ui.training.IntervalSetup
 import com.lopa.app.ui.training.StepGoalSetup
@@ -68,6 +69,7 @@ internal enum class SetUpStep {
   CHASE,
   STEP_GOAL,
   WARM_UP,
+  ROUTE,
 }
 
 /** Everything from choosing what to record to the end. [planned] opens set up and ready to start. */
@@ -137,6 +139,9 @@ fun RecordRoute(planned: Workout? = null, onClose: () -> Unit) {
       Scene.READY -> {
         val autoPause by app.settings.autoPause.on.collectAsStateWithLifecycle()
         val voice by app.settings.voice.on.collectAsStateWithLifecycle()
+        val guide by app.settings.guide.collectAsStateWithLifecycle()
+        val regular by app.tracks.regular.collectAsStateWithLifecycle(emptyList())
+        val own by app.routes.all.collectAsStateWithLifecycle(emptyList())
         ReadyScreen(
           activity = activity,
           missing = readiness.missing,
@@ -147,6 +152,8 @@ fun RecordRoute(planned: Workout? = null, onClose: () -> Unit) {
           intervals = app.settings.intervals.value.collectAsStateWithLifecycle().value,
           chasePace = app.settings.chase.value.collectAsStateWithLifecycle().value?.paceSecPerKm,
           stepGoal = stepGoal,
+          guide = guide,
+          hasRoutes = guide != null || regular.isNotEmpty() || own.isNotEmpty(),
           onSetUp = { setUp = it },
           onPick = app.settings::pick,
           onVoice = app.settings.voice::set,
@@ -215,6 +222,7 @@ private fun SetUpScene(
         },
         onBack = onBack,
       )
+    SetUpStep.ROUTE -> PickRoute(onDone = onBack)
     SetUpStep.WARM_UP -> {
       KeepScreenOn(true)
       WarmUpRoute(remember { app.settings.voice.on.value }, onDone = onBack)
@@ -229,6 +237,8 @@ private fun Running(app: LopaApp, run: RunState) {
   val voice by app.settings.voice.on.collectAsStateWithLifecycle()
   val keepScreenOn by app.settings.keepScreenOn.on.collectAsStateWithLifecycle()
   val weightKg by app.settings.weightKg.collectAsStateWithLifecycle()
+  val guide by app.settings.guide.collectAsStateWithLifecycle()
+  val offRoute by app.session.offRoute.collectAsStateWithLifecycle()
   KeepScreenOn(keepScreenOn)
   // Leaving the screen must not end the recording, so Back only puts the app away.
   val window = LocalActivity.current
@@ -239,6 +249,8 @@ private fun Running(app: LopaApp, run: RunState) {
     position = position,
     voice = voice,
     weightKg = weightKg,
+    planned = guide?.route.orEmpty(),
+    offRoute = offRoute,
     onVoice = app.settings.voice::set,
     onPause = { RecordingService.pause(app) },
     onResume = { RecordingService.resume(app) },

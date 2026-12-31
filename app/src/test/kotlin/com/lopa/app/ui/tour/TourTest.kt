@@ -32,6 +32,7 @@ class TourTest {
     assertEquals(TourStop.WEEK, TourStop.ACTIVITY.next())
     assertEquals(TourStop.RECORD, TourStop.WEEK.next())
     assertEquals(TourStop.PROGRESS, TourStop.RECORD.next())
-    assertNull(TourStop.PROGRESS.next())
+    assertEquals(TourStop.MAP, TourStop.PROGRESS.next())
+    assertNull(TourStop.MAP.next())
   }
 }

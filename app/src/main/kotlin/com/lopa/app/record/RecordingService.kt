@@ -12,6 +12,9 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.lopa.app.LopaApp
 import com.lopa.app.data.ActivityType
+import com.lopa.app.route.Guide
+import com.lopa.app.route.RoutePoint
+import com.lopa.app.training.Buzz
 import com.lopa.app.training.Buzzer
 import com.lopa.app.training.Workout
 import com.lopa.app.training.cues
@@ -22,8 +25,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -81,6 +87,27 @@ class RecordingService : Service() {
         if (voice.on.value) speaker.value.say(cue.sentence)
       }
     }
+    scope.launch { watchRoute() }
+  }
+
+  /** Tells the runner when they leave the route they wanted to follow, and when they are back. */
+  private suspend fun watchRoute() {
+    val settings = (application as LopaApp).settings
+    settings.guide.collectLatest { followed ->
+      session.leaveRoute(false)
+      val guide = Guide(followed?.route ?: return@collectLatest)
+      var wasOff = false
+      session.position.filterNotNull().collect {
+        val isOff = guide.see(RoutePoint(0, it.lat, it.lon))
+        if (isOff == wasOff) return@collect
+        wasOff = isOff
+        session.leaveRoute(isOff)
+        buzzer.buzz(if (isOff) Buzz.REST else Buzz.GO)
+        if (settings.voice.on.value) {
+          speaker.value.say(if (isOff) "Kamu di luar rute." else "Kamu kembali di rute.")
+        }
+      }
+    }
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -88,7 +115,11 @@ class RecordingService : Service() {
       ACTION_START -> begin(intent, startId)
       ACTION_PAUSE -> perform(startId) { recorder.pause() }
       ACTION_RESUME -> perform(startId) { recorder.resume() }
-      ACTION_FINISH -> perform(startId) { recorder.finish() }
+      ACTION_FINISH ->
+        perform(startId) {
+          recorder.finish()
+          (application as LopaApp).settings.follow(null)
+        }
       ACTION_LAP -> perform(startId) { recorder.markLap() }
       else -> stopSelf(startId)
     }

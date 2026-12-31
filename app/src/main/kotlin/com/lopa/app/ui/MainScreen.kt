@@ -34,6 +34,7 @@ import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.progress.ProgressRoute
 import com.lopa.app.ui.record.recordViewModel
+import com.lopa.app.ui.route.MapRoute
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.tour.LocalTourPlaces
 import com.lopa.app.ui.tour.Tour
@@ -48,6 +49,9 @@ fun MainRoute(
   onWeekGoal: () -> Unit,
   onDayGoal: () -> Unit,
   onTraining: () -> Unit,
+  onRoutes: () -> Unit,
+  onDraw: () -> Unit,
+  onMeasure: () -> Unit,
 ) {
   val settings = (LocalContext.current.applicationContext as LopaApp).settings
   val activity by settings.activity.collectAsStateWithLifecycle()
@@ -70,7 +74,8 @@ fun MainRoute(
             onTraining,
           )
         Tab.HISTORY -> HistoryRoute(onOpen)
-        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal, onTraining)
+        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal, onTraining, onRoutes)
+        Tab.MAP -> MapRoute(onDraw, onMeasure)
       }
     }
   }
