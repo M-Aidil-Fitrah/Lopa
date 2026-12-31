@@ -5,9 +5,14 @@ import android.content.ContextWrapper
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import com.lopa.app.progress.Efforts
+import com.lopa.app.progress.TrackedRun
 import java.io.File
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
@@ -42,6 +47,40 @@ class MigrationTest {
     assertNull(run.feel)
     assertEquals(1, db.recordings().pointCount("old"))
     assertEquals(listOf(Split(1, 340_000)), store.splits("old"))
+    db.close()
+  }
+
+  /** Runs that were recorded before there were records get theirs too. */
+  @Test
+  fun runsFromVersionTwoGetTheirRecords() = runBlocking {
+    val run = TrackedRun().apply { run(1_050.0, 315) }
+    val file = File(folder.root, "lopa.db")
+    val old = BundledSQLiteDriver().open(file.path)
+    createStatements(version = 2).forEach { old.execSQL(it) }
+    old.execSQL(
+      "INSERT INTO recording VALUES ('old', 'RUN', 1000, 320000, ${run.totals.distanceM}, ${run.totals.movingMs}, ${run.points.size}, 1000, 940, 2000, NULL, 2000, 'Taman', 'EASY')"
+    )
+    old.execSQL("BEGIN")
+    run.points.forEach {
+      old.execSQL(
+        "INSERT INTO point VALUES (NULL, 'old', 0, ${it.movingMs}, ${it.wallMs}, ${it.lat}, ${it.lon}, NULL, 4.0, NULL)"
+      )
+    }
+    old.execSQL("COMMIT")
+    old.execSQL("PRAGMA user_version = 2")
+    old.close()
+
+    val db = open(file)
+    val efforts = Efforts(db.efforts(), db.recordings())
+    val keeping = launch { efforts.keepUp() }
+    val found = withTimeout(5_000) { efforts.ofRuns.first { it.isNotEmpty() } }.single()
+    keeping.cancelAndJoin()
+    assertEquals(300_000.0, found.movingMs.toDouble(), 1_000.0)
+    val kept = db.recordings().finished().first().single()
+    assertEquals("Taman", kept.name)
+    assertEquals(Feel.EASY, kept.feel)
+    assertEquals(0, db.recordings().unsentCount().first())
+    assertEquals(run.points.size, db.recordings().pointCount("old"))
     db.close()
   }
 
