@@ -18,10 +18,21 @@ class PointFilter {
   private var counted: GpsPoint? = null
   private var latest: GpsPoint? = null
   private var rejectedInARow = 0
-  private var bridgedM = 0.0
+
+  /** Metres counted from steps since GPS last moved on. */
+  var bridgedM = 0.0
+    private set
 
   val isBridging: Boolean
     get() = bridgedM > 0
+
+  /** When GPS last moved on far enough to count, or null before the first point. */
+  val movedOnAtMs: Long?
+    get() = counted?.elapsedMs
+
+  /** How far the newest point is from the last one that counted. */
+  val reachM: Double
+    get() = counted?.let { from -> latest?.distanceTo(from) } ?: 0.0
 
   /** Returns the metres this point adds to the run. */
   fun add(p: GpsPoint): Double {

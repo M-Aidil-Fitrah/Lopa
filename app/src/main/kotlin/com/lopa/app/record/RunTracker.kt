@@ -51,6 +51,8 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   private var longestGapMs = resumeFrom?.longestGapMs ?: 0
   private var steps = resumeFrom?.steps ?: 0
   private var stepsSinceGoodPoint = 0
+  private var stepsSinceMovedOn = 0
+  private var lastAddedMs = 0L
   private var movingBeforeMs = resumeFrom?.movingMs ?: 0
   private var movingSinceMs = 0L
   private var stoppedAtMs: Long? = null
@@ -94,11 +96,14 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
     longestGapMs = longestGapAt(p.elapsedMs)
     lastPointInSegmentMs = p.elapsedMs
     pointCount++
+    if (p.accuracyM <= MAX_ACCURACY_M) stepsSinceGoodPoint = 0
     val wasBridging = filter.isBridging
+    val before = filter.movedOnAtMs
     val meters = filter.add(p)
-    if (p.accuracyM <= MAX_ACCURACY_M) {
-      if (!wasBridging) stride.learn(meters, stepsSinceGoodPoint)
-      stepsSinceGoodPoint = 0
+    if (filter.movedOnAtMs != before) {
+      val steady = before != null && p.elapsedMs - before <= STEADY_MS
+      if (steady && !wasBridging) stride.learn(meters, stepsSinceMovedOn)
+      stepsSinceMovedOn = 0
     }
     addDistance(meters, p.elapsedMs)
     return true
@@ -111,9 +116,16 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
 
     steps++
     stepsSinceGoodPoint++
-    if (signalAt(elapsedMs) == GpsSignal.GOOD) return
-    val meters = stepsSinceGoodPoint * stride.meters
+    stepsSinceMovedOn++
+    val uncounted =
+      when {
+        signalAt(elapsedMs) != GpsSignal.GOOD -> stepsSinceGoodPoint
+        gpsIsFrozen(elapsedMs) -> stepsSinceMovedOn
+        else -> return
+      }
+    val meters = uncounted * stride.meters
     stepsSinceGoodPoint = 0
+    stepsSinceMovedOn = 0
     filter.bridge(meters)
     addDistance(meters, elapsedMs)
   }
@@ -156,6 +168,7 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
     stoppedAtMs = null
     lastPointInSegmentMs = null
     stepsSinceGoodPoint = 0
+    stepsSinceMovedOn = 0
     filter.resetAnchor()
     movement.reset(nowMs, moving)
   }
@@ -177,7 +190,20 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   private fun addDistance(meters: Double, atMs: Long) {
     if (meters <= 0) return
     distanceM += meters
-    splits.update(distanceM, movingAt(atMs))
+    // Steps may be reported a few seconds late.
+    lastAddedMs = maxOf(lastAddedMs, atMs)
+    splits.update(distanceM, movingAt(lastAddedMs))
+  }
+
+  /**
+   * On a slow walk some phones keep reporting the same spot with a good accuracy. Runners are left
+   * out: their GPS does not freeze, and jogging on the spot should not make a run longer.
+   */
+  private fun gpsIsFrozen(nowMs: Long): Boolean {
+    val movedOnAtMs = filter.movedOnAtMs
+    if (activity != ActivityType.WALK || movedOnAtMs == null) return false
+    val walkedM = filter.bridgedM + stepsSinceMovedOn * stride.meters
+    return nowMs - movedOnAtMs >= FROZEN_AFTER_MS && filter.reachM < walkedM / 2
   }
 
   private fun longestGapAt(nowMs: Long): Long {
@@ -197,5 +223,9 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
 
   private companion object {
     const val LOST_AFTER_MS = 10_000
+    const val FROZEN_AFTER_MS = 6_000
+
+    /** Stretches that take longer than this have a rest in them and say nothing about the stride. */
+    const val STEADY_MS = 10_000
   }
 }

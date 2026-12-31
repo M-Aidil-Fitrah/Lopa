@@ -201,6 +201,15 @@ class RunTrackerMovementTest {
     assertEquals(saved, tracker.checkpoint(0))
   }
 
+  @Test
+  fun aStepReportedLateDoesNotTurnBackTheTime() {
+    val saved = Checkpoint(998.0, 500_000, 0, 0)
+    tracker = RunTracker(ActivityType.WALK, saved).apply { start(0) }
+    listOf(5_000L, 6_000L, 3_000L).forEach(tracker::onStep)
+    second = 6
+    assertEquals(506_000, now().splits.single().movingMs)
+  }
+
   private fun now() = tracker.state(second * 1000L)
 
   private fun run(seconds: Int, stepsPerSecond: Int = 0, accuracy: Float = 4f) =
