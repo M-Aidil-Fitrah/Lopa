@@ -60,9 +60,11 @@ import com.lopa.app.ui.record.openXiaomiAutostart
 import com.lopa.app.ui.record.openXiaomiBattery
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Palette
+import com.lopa.app.ui.training.StepperRow
 import com.lopa.app.voice.Speaker
 import com.lopa.app.voice.VoiceState
 import com.lopa.app.voice.splitSentence
+import kotlinx.coroutines.flow.catch
 
 @Composable
 fun SettingsRoute(onPurpose: () -> Unit, onSync: () -> Unit, onBack: () -> Unit) {
@@ -83,6 +85,7 @@ fun SettingsRoute(onPurpose: () -> Unit, onSync: () -> Unit, onBack: () -> Unit)
   val voiceState = speaker?.state?.collectAsStateWithLifecycle()?.value ?: VoiceState.LOADING
   val keepScreenOn by settings.keepScreenOn.on.collectAsStateWithLifecycle()
   val purpose by settings.purpose.collectAsStateWithLifecycle()
+  val weightKg by settings.weightKg.collectAsStateWithLifecycle()
   val sync by app.sync.status.collectAsStateWithLifecycle()
   val waiting by app.sync.waiting.collectAsStateWithLifecycle(0)
   SettingsScreen(
@@ -92,6 +95,8 @@ fun SettingsRoute(onPurpose: () -> Unit, onSync: () -> Unit, onBack: () -> Unit)
     voiceState = voiceState,
     xiaomi = isXiaomi(),
     purpose = purpose,
+    weightKg = weightKg,
+    onWeight = settings::weigh,
     syncDetail =
       if (sync.address == null) stringResource(R.string.sync_detail) else syncTitle(waiting),
     onAutoPause = settings.autoPause::set,
@@ -116,6 +121,8 @@ private fun SettingsScreen(
   xiaomi: Boolean,
   syncDetail: String,
   purpose: Purpose? = null,
+  weightKg: Int? = null,
+  onWeight: (Int?) -> Unit = {},
   onAutoPause: (Boolean) -> Unit = {},
   onVoice: (Boolean) -> Unit = {},
   onKeepScreenOn: (Boolean) -> Unit = {},
@@ -162,6 +169,16 @@ private fun SettingsScreen(
           stringResource(R.string.keep_screen_on_detail),
           keepScreenOn,
           onKeepScreenOn,
+        )
+      }
+      Group(stringResource(R.string.about_you)) {
+        // The first tap starts in the middle, from there it is one kilogram at a time.
+        StepperRow(
+          stringResource(R.string.weight),
+          stringResource(R.string.weight_detail),
+          weightKg?.let { stringResource(R.string.weight_kg, it) } ?: "–",
+          onLess = weightKg?.let { { onWeight((it - 1).takeIf { kg -> kg >= LIGHTEST_KG }) } },
+          onMore = { onWeight(((weightKg ?: (FIRST_KG - 1)) + 1).coerceAtMost(HEAVIEST_KG)) },
         )
       }
       Group(stringResource(R.string.on_opening)) {
@@ -298,6 +315,9 @@ private fun Context.installVoice() {
   }
 }
 
+private const val FIRST_KG = 60
+private const val LIGHTEST_KG = 30
+private const val HEAVIEST_KG = 200
 private val EXAMPLE = Split(km = 4, movingMs = 318_000)
 
 @Preview(name = "pengaturan", widthDp = 412, heightDp = 915)

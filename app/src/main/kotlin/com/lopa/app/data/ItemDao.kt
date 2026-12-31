@@ -21,6 +21,8 @@ data class ItemEntity(
   val syncedAtMs: Long? = null,
 )
 
+const val STEPS_KIND = "steps"
+
 @Dao
 interface ItemDao {
   /** Newest first. */
@@ -41,11 +43,17 @@ interface ItemDao {
     put(ItemEntity(kind, id, body, updatedAtMs, old?.syncedAtMs))
   }
 
+  @Transaction
+  suspend fun writeAll(kind: String, bodies: Map<String, String>, now: Long) =
+    bodies.forEach { (id, body) -> write(kind, id, body, now) }
+
   @Query("SELECT * FROM item") suspend fun all(): List<ItemEntity>
 
   @Query("SELECT * FROM item WHERE $UNSENT ORDER BY updatedAtMs") suspend fun unsent(): List<ItemEntity>
 
-  @Query("SELECT COUNT(*) FROM item WHERE $UNSENT") fun unsentCount(): Flow<Int>
+  /** Leaves the steps out: they change all day and go along with the next thing that is sent. */
+  @Query("SELECT COUNT(*) FROM item WHERE $UNSENT AND kind != '$STEPS_KIND'")
+  fun unsentCount(): Flow<Int>
 
   @Query("UPDATE item SET syncedAtMs = :version WHERE kind = :kind AND id = :id")
   suspend fun markSent(kind: String, id: String, version: Long?)

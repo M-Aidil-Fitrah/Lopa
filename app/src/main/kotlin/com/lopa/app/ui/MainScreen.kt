@@ -46,6 +46,7 @@ fun MainRoute(
   onOpenSettings: () -> Unit,
   onGoal: (RaceDistance?) -> Unit,
   onWeekGoal: () -> Unit,
+  onDayGoal: () -> Unit,
   onTraining: () -> Unit,
 ) {
   val settings = (LocalContext.current.applicationContext as LopaApp).settings
@@ -65,6 +66,7 @@ fun MainRoute(
             onOpenSettings,
             onGoal,
             onWeekGoal,
+            onDayGoal,
             onTraining,
           )
         Tab.HISTORY -> HistoryRoute(onOpen)

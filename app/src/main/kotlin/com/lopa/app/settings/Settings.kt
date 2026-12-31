@@ -3,12 +3,14 @@ package com.lopa.app.settings
 import android.content.Context
 import androidx.core.content.edit
 import com.lopa.app.data.ActivityType
+import com.lopa.app.steps.Sitting
 import com.lopa.app.training.Chase
 import com.lopa.app.training.Intervals
 import com.lopa.app.training.StepGoal
 import com.lopa.app.training.Workout
 import com.lopa.app.training.toJson
 import com.lopa.app.training.workoutOf
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +30,31 @@ class Settings(context: Context) {
   val voice = Choice("voice")
   val keepScreenOn = Choice("keepScreenOn", default = false)
   val tourSeen = Choice("tourSeen", default = false)
+  val moveReminder = Choice("moveReminder", default = false)
+
+  /** A name for this phone that says nothing about it. */
+  val phone: String =
+    prefs.getString("phone", null)
+      ?: UUID.randomUUID().toString().take(8).also { prefs.edit { putString("phone", it) } }
+
+  /** How long there were few steps, as of the last look at the counter. */
+  var sitting: Sitting
+    get() = Sitting(prefs.getLong("sittingSinceMs", 0), prefs.getInt("sittingSteps", 0))
+    set(value) =
+      prefs.edit {
+        putLong("sittingSinceMs", value.sinceMs)
+        putInt("sittingSteps", value.steps)
+      }
+
+  private val weighs = MutableStateFlow(prefs.getInt("weightKg", 0).takeIf { it > 0 })
+
+  /** Null until someone wants to know their energy. */
+  val weightKg: StateFlow<Int?> = weighs.asStateFlow()
+
+  fun weigh(kg: Int?) {
+    prefs.edit { putInt("weightKg", kg ?: 0) }
+    weighs.value = kg
+  }
 
   private val lastActivity =
     MutableStateFlow(

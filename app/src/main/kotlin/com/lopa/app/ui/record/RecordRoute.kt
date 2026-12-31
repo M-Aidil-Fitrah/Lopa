@@ -228,6 +228,7 @@ private fun Running(app: LopaApp, run: RunState) {
   val position by app.session.position.collectAsStateWithLifecycle()
   val voice by app.settings.voice.on.collectAsStateWithLifecycle()
   val keepScreenOn by app.settings.keepScreenOn.on.collectAsStateWithLifecycle()
+  val weightKg by app.settings.weightKg.collectAsStateWithLifecycle()
   KeepScreenOn(keepScreenOn)
   // Leaving the screen must not end the recording, so Back only puts the app away.
   val window = LocalActivity.current
@@ -237,6 +238,7 @@ private fun Running(app: LopaApp, run: RunState) {
     route = route,
     position = position,
     voice = voice,
+    weightKg = weightKg,
     onVoice = app.settings.voice::set,
     onPause = { RecordingService.pause(app) },
     onResume = { RecordingService.resume(app) },

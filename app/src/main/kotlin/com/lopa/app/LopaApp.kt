@@ -9,12 +9,19 @@ import com.lopa.app.progress.GoalStore
 import com.lopa.app.record.LocationSource
 import com.lopa.app.record.MotionSource
 import com.lopa.app.record.RecordingSession
+import com.lopa.app.record.RunStatus
 import com.lopa.app.record.StepSource
 import com.lopa.app.settings.Settings
+import com.lopa.app.steps.DailySteps
+import com.lopa.app.steps.DayStepSource
+import com.lopa.app.steps.StepDays
+import com.lopa.app.steps.StepWorker
+import com.lopa.app.steps.showMoveReminder
 import com.lopa.app.sync.SyncAccount
 import com.lopa.app.sync.SyncCenter
 import com.lopa.app.sync.SyncWorker
 import com.lopa.app.training.PlanStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
@@ -42,9 +49,21 @@ class LopaApp : Application() {
   val steps by lazy { StepSource(this) }
   val motion by lazy { MotionSource(this) }
   val settings by lazy { Settings(this) }
+  val dailySteps by lazy {
+    DailySteps(
+      DayStepSource(this, settings.phone),
+      StepDays(database.items(), onChange = { sync.changed() }),
+      settings,
+      isRecording = { session.state.value.status != RunStatus.IDLE },
+      remind = { showMoveReminder(this, it) },
+    )
+  }
 
   override fun onCreate() {
     super.onCreate()
     scope.launch { efforts.keepUp() }
+    scope.launch(Dispatchers.Default) {
+      if (dailySteps.source.isAvailable) StepWorker.schedule(this@LopaApp)
+    }
   }
 }

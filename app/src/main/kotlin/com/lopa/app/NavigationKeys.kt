@@ -28,6 +28,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object EditWeekGoal : NavKey
 
+@Serializable data object EditDayGoal : NavKey
+
 @Serializable data object Preferences : NavKey
 
 @Serializable data object SyncPreferences : NavKey

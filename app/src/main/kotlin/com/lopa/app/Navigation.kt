@@ -22,6 +22,7 @@ import com.lopa.app.ui.recording.EditRoute
 import com.lopa.app.ui.recording.SaveRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
+import com.lopa.app.ui.training.DayGoalRoute
 import com.lopa.app.ui.training.PlanRoute
 
 @Composable
@@ -59,6 +60,7 @@ fun MainNavigation() {
             onOpenSettings = { screens.open(key, Preferences) },
             onGoal = { screens.open(key, EditTimeGoal(it)) },
             onWeekGoal = { screens.open(key, EditWeekGoal) },
+            onDayGoal = { screens.open(key, EditDayGoal) },
             onTraining = { screens.open(key, Training) },
           )
         }
@@ -69,6 +71,7 @@ fun MainNavigation() {
           GoalRoute(key.distance, weekly = false, onClose = { screens.close(key) })
         }
         entry<EditWeekGoal> { key -> GoalRoute(null, weekly = true, onClose = { screens.close(key) }) }
+        entry<EditDayGoal> { key -> DayGoalRoute(onClose = { screens.close(key) }) }
         entry<Record> { key -> RecordRoute(key.workout, onClose = { screens.close(key) }) }
         entry<Training> { key ->
           PlanRoute(

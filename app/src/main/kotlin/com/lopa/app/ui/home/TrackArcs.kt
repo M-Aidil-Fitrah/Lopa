@@ -4,24 +4,26 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,14 +42,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
+import com.lopa.app.format.formatCount
 import com.lopa.app.format.formatDistanceKm
+import com.lopa.app.format.formatHours
 import com.lopa.app.format.formatRoundKm
 import com.lopa.app.format.formatShortKm
 import com.lopa.app.history.Week
+import com.lopa.app.steps.WalkDay
 import com.lopa.app.ui.Arriving
 import com.lopa.app.ui.kilo.Angles
 import com.lopa.app.ui.kilo.KiloPose
@@ -57,6 +63,7 @@ import com.lopa.app.ui.kilo.goForward
 import com.lopa.app.ui.kilo.lerp
 import com.lopa.app.ui.kilo.reachDown
 import com.lopa.app.ui.motionAllowed
+import com.lopa.app.ui.parts.label
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
@@ -64,22 +71,144 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** This week as a running track seen from above. Kilo is as far along the outer lane as you are. */
+/** One lane of the track: how far it is done, and what it says below the track. */
+internal class LaneText(val color: Color, val share: Float, val label: String, val value: String)
+
+/** What the track shows. The first of the [lanes] is the outer one, which has no line below. */
+internal class TrackText(
+  val lanes: List<LaneText>,
+  val value: String,
+  val unit: String,
+  val detail: String,
+  val description: String,
+  val flag: Boolean,
+)
+
 @Composable
-fun WeekArcs(
-  week: Week,
-  activity: ActivityType,
-  training: Pair<Int, Int>? = null,
-  modifier: Modifier = Modifier,
-) {
+internal fun weekTrack(week: Week, activity: ActivityType, training: Pair<Int, Int>?): TrackText {
   val other = if (activity == ActivityType.RUN) ActivityType.WALK else ActivityType.RUN
+  val otherKm = formatShortKm(week.now.distanceM(other))
+  val otherGoal = week.goalM(other)
+  val timeGoal = week.goal.movingMs
+  val km = formatDistanceKm(week.now.distanceM(activity))
+  val goalM = week.goalM(activity)
+  val flagM = week.flagM(activity)
+  val fill = week.fill(activity)
+  return TrackText(
+    lanes =
+      listOf(
+        LaneText(activity.color, fill, stringResource(activity.label), km),
+        LaneText(
+          other.color,
+          week.fill(other),
+          stringResource(other.label),
+          if (otherGoal == null) stringResource(R.string.kilometres, otherKm)
+          else stringResource(R.string.km_of_goal, otherKm, formatRoundKm(otherGoal.toDouble())),
+        ),
+        LaneText(
+          Palette.amber,
+          week.timeFill,
+          stringResource(R.string.time),
+          if (timeGoal == null) hoursAndMinutes(week.now.movingMs)
+          else
+            stringResource(R.string.time_of_goal, formatHours(week.now.movingMs), formatHours(timeGoal)),
+        ),
+        if (training == null) {
+          LaneText(
+            Palette.red,
+            week.activeDays / 7f,
+            stringResource(R.string.active_days),
+            stringResource(R.string.days_of_seven, week.activeDays),
+          )
+        } else {
+          LaneText(
+            Palette.red,
+            training.first.toFloat() / training.second,
+            stringResource(R.string.training),
+            stringResource(R.string.done_of, training.first, training.second),
+          )
+        },
+      ),
+    value = km,
+    unit = stringResource(R.string.km),
+    detail =
+      when {
+        goalM != null -> stringResource(R.string.from_goal_this_week, formatRoundKm(goalM.toDouble()))
+        flagM == null -> stringResource(R.string.this_week_only)
+        else -> stringResource(R.string.this_and_last_week, formatShortKm(flagM))
+      },
+    description =
+      stringResource(
+        if (goalM == null) R.string.week_done else R.string.week_done_of_goal,
+        km,
+        (100 * fill).toInt(),
+      ),
+    flag = flagM != null,
+  )
+}
+
+@Composable
+internal fun dayTrack(day: WalkDay): TrackText {
+  val steps = formatCount(day.steps)
+  val share = (day.steps.toFloat() / day.goal).coerceAtMost(1f)
+  return TrackText(
+    lanes =
+      listOf(
+        LaneText(Palette.walk, share, stringResource(R.string.steps), steps),
+        LaneText(
+          Palette.run,
+          (day.distanceM / day.goalM).toFloat().coerceAtMost(1f),
+          stringResource(R.string.distance),
+          stringResource(
+            R.string.km_of_goal,
+            formatShortKm(day.distanceM),
+            formatRoundKm(day.goalM),
+          ),
+        ),
+        LaneText(
+          Palette.amber,
+          (day.activeMin / ACTIVE_MIN).coerceAtMost(1f),
+          stringResource(R.string.active),
+          stringResource(R.string.minutes, day.activeMin),
+        ),
+        LaneText(
+          Palette.red,
+          (day.streak / 7f).coerceAtMost(1f),
+          stringResource(R.string.streak),
+          stringResource(R.string.days_count, day.streak),
+        ),
+      ),
+    value = steps,
+    unit = stringResource(R.string.steps_unit),
+    detail = stringResource(R.string.from_goal_today, formatCount(day.goal)),
+    description =
+      stringResource(R.string.steps_done_of_goal, steps, (100f * day.steps / day.goal).toInt()),
+    flag = true,
+  )
+}
+
+/** An hour on the move fills the lane. */
+private const val ACTIVE_MIN = 60f
+
+@Composable
+private fun hoursAndMinutes(ms: Long): String {
+  val minutes = (ms / 60_000).toInt()
+  return if (minutes < 60) stringResource(R.string.minutes, minutes)
+  else stringResource(R.string.hours_and_minutes, minutes / 60, minutes % 60)
+}
+
+/** A running track seen from above. Kilo is as far along the outer lane as you are. */
+@Composable
+internal fun TrackArcs(track: TrackText, activity: ActivityType, modifier: Modifier = Modifier) {
   val main = remember { Animatable(0f) }
   val stand = remember { Animatable(1f) }
   var backwards by remember { mutableStateOf(false) }
   val moves = motionAllowed()
-  val fill = week.fill(activity)
+  val fill = track.lanes[0].share
   LaunchedEffect(fill, moves) {
     if (!moves) {
       main.snapTo(fill)
@@ -91,39 +220,27 @@ fun WeekArcs(
       stand.animateTo(1f, tween(320))
     }
   }
-  val secondFill by animateFloatAsState(week.fill(other), tween(900, 80, Arriving))
-  val timeFill by animateFloatAsState(week.timeFill, tween(900, 140, Arriving))
-  val daysShare = training?.let { it.first.toFloat() / it.second } ?: (week.activeDays / 7f)
-  val daysFill by animateFloatAsState(daysShare, tween(900, 200, Arriving))
-  val mainColor by animateColorAsState(activity.color, tween(300))
-  val otherColor by animateColorAsState(other.color, tween(300))
+  val fills =
+    track.lanes.drop(1).mapIndexed { index, lane ->
+      animateFloatAsState(lane.share, tween(900, 80 + 60 * index, Arriving))
+    }
+  val colors = track.lanes.map { animateColorAsState(it.color, tween(300)) }
   val flag = painterResource(R.drawable.ic_flag)
-  val showFlag = week.flagM(activity) != null
   val angles = remember { anglesOf() }
 
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val scale = maxWidth / DESIGN_WIDTH
-    val km = formatDistanceKm(week.now.distanceM(activity))
-    val goalM = week.goalM(activity)
-    val label =
-      stringResource(
-        if (goalM == null) R.string.week_done else R.string.week_done_of_goal,
-        km,
-        (100 * fill).toInt(),
-      )
     Box(
       Modifier.fillMaxWidth()
         .height(HEIGHT * scale)
-        .clearAndSetSemantics { contentDescription = label }
+        .clearAndSetSemantics { contentDescription = track.description }
         .drawBehind {
           scale(size.width / DESIGN_WIDTH.value, Offset.Zero) {
             lane(0, 1f, Palette.raised)
             (1..3).forEach { lane(it, 1f, Palette.surface) }
-            lane(0, main.value, mainColor)
-            lane(1, secondFill, otherColor)
-            lane(2, timeFill, Palette.amber)
-            lane(3, daysFill, Palette.red)
-            if (showFlag) flag(flag)
+            lane(0, main.value, colors[0].value)
+            fills.forEachIndexed { index, it -> lane(index + 1, it.value, colors[index + 1].value) }
+            if (track.flag) flag(flag)
             kilo(angles, activity, main.value, stand.value, backwards)
           }
         }
@@ -134,30 +251,48 @@ fun WeekArcs(
     ) {
       Row {
         Text(
-          km,
+          track.value,
           Modifier.alignByBaseline(),
           maxLines = 1,
           style = Numbers.large,
           color = Palette.text,
         )
         Text(
-          stringResource(R.string.km),
+          track.unit,
           Modifier.alignByBaseline().padding(start = 6.dp),
           color = Palette.textSecond,
+          maxLines = 1,
           style = MaterialTheme.typography.titleLarge,
         )
       }
-      val last = week.flagM(activity)
       Text(
-        when {
-          goalM != null -> stringResource(R.string.from_goal_this_week, formatRoundKm(goalM.toDouble()))
-          last == null -> stringResource(R.string.this_week_only)
-          else -> stringResource(R.string.this_and_last_week, formatShortKm(last))
-        },
+        track.detail,
         color = Palette.textSecond,
         textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodyLarge,
       )
+    }
+  }
+}
+
+/** What the inner lanes are, below the track. */
+@Composable
+internal fun Legend(track: TrackText) {
+  Row(
+    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 16.dp),
+    Arrangement.spacedBy(12.dp),
+  ) {
+    track.lanes.drop(1).forEach {
+      Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Spacer(Modifier.size(8.dp).background(it.color, CircleShape))
+          Text(it.label, color = Palette.textSecond, style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(it.value, color = Palette.text, style = MaterialTheme.typography.titleMedium)
+      }
     }
   }
 }

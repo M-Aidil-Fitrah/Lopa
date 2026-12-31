@@ -48,6 +48,7 @@ import com.lopa.app.format.formatCount
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
+import com.lopa.app.record.Climb
 import com.lopa.app.record.CurrentKilometre
 import com.lopa.app.record.GpsPoint
 import com.lopa.app.record.GpsSignal
@@ -91,6 +92,7 @@ internal fun RunningScreen(
   route: List<RoutePoint>,
   position: GpsPoint?,
   voice: Boolean,
+  weightKg: Int? = null,
   onVoice: (Boolean) -> Unit = {},
   onPause: () -> Unit = {},
   onResume: () -> Unit = {},
@@ -123,7 +125,7 @@ internal fun RunningScreen(
     transitionSpec = { fadeIn(tween(220, 40)) togetherWith fadeOut(tween(140)) },
   ) { shown ->
     when (shown) {
-      Face.NUMBERS -> NumbersFace(run, { middle(null) }, { bottom(null) })
+      Face.NUMBERS -> NumbersFace(run, weightKg, { middle(null) }, { bottom(null) })
       // While a face fades out, its workout may already be over.
       Face.INTERVAL ->
         (run.workout as? Intervals)?.let {
@@ -179,6 +181,7 @@ internal val NUMBERS_REST = 322.dp
 @Composable
 private fun NumbersFace(
   run: RunState,
+  weightKg: Int?,
   middle: @Composable () -> Unit,
   bottom: @Composable () -> Unit,
 ) {
@@ -205,7 +208,9 @@ private fun NumbersFace(
         if (run.distanceFromSteps && !short) {
           WeakSignal(Modifier.padding(top = 16.dp))
         }
-        if (run.splits.isNotEmpty()) {
+        if (!running) {
+          WalkFacts(run, weightKg, Modifier.padding(top = 16.dp))
+        } else if (run.splits.isNotEmpty()) {
           LazyColumn(
             Modifier.padding(top = 16.dp)
               .weight(1f, fill = false)
@@ -404,7 +409,7 @@ private fun NumbersPreview() = LopaTheme { RunningScreen(previewRun, emptyList()
 @Preview(name = "angka jalan", widthDp = 412, heightDp = 915)
 @Composable
 private fun WalkPreview() = LopaTheme { 
-  RunningScreen(previewWalk.copy(workout = StepGoal(4_000)), emptyList(), previewPoint, false)
+  RunningScreen(previewWalk.copy(workout = StepGoal(4_000)), emptyList(), previewPoint, false, 62)
  }
 
 @Preview(name = "angka pendek", widthDp = 360, heightDp = 640)
@@ -449,7 +454,7 @@ private fun MapPreview() = LopaTheme {
 @Preview(name = "terkunci", widthDp = 412, heightDp = 915)
 @Composable
 private fun LockedPreview() = LopaTheme {
-  NumbersFace(previewRun, { LockedPill() }, { SlideToUnlock({}) })
+  NumbersFace(previewRun, null, { LockedPill() }, { SlideToUnlock({}) })
 }
 
 @Preview(name = "km selesai", widthDp = 412, heightDp = 915)
@@ -485,6 +490,7 @@ private val previewWalk =
     distanceM = 1_550.0,
     movingMs = 1_104_000,
     steps = 2_140,
-    splits = listOf(Split(1, 708_000)),
+    splits = listOf(Split(1, 708_000, 1_384)),
+    climb = Climb(12, 2),
     kilometre = CurrentKilometre(km = 2, meters = 550.0, paceSecPerKm = 720),
   )

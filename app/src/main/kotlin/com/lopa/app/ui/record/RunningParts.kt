@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -46,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Split
+import com.lopa.app.format.formatCount
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
@@ -53,6 +56,7 @@ import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.format.stepsPerMinute
 import com.lopa.app.record.GpsSignal
 import com.lopa.app.record.RunState
+import com.lopa.app.record.energyKcal
 import com.lopa.app.record.secondsFaster
 import com.lopa.app.ui.parts.FigureRow
 import com.lopa.app.ui.parts.FigureText
@@ -181,6 +185,63 @@ private fun faster(seconds: Int?): String =
     seconds < 0 -> stringResource(R.string.seconds_slower, abs(seconds))
     else -> stringResource(R.string.just_as_fast)
   }
+
+/** The last kilometre of a walk, the way up, and what it took. */
+@Composable
+internal fun WalkFacts(run: RunState, weightKg: Int?, modifier: Modifier = Modifier) {
+  val km = run.splits.lastOrNull()
+  val energy = weightKg?.let { energyKcal(run.activity, run.distanceM, it) }
+  if (km == null && run.climb.hills == 0 && energy == null) return
+  Column(
+    modifier
+      .fillMaxWidth()
+      .background(Palette.surface, RoundedCornerShape(28.dp))
+      .padding(horizontal = 20.dp, vertical = 6.dp)
+  ) {
+    if (km != null) {
+      WalkFact(
+        stringResource(R.string.km_number, km.km),
+        formatPace(paceSecPerKm(1000.0, km.movingMs)),
+        km.steps?.let { stringResource(R.string.steps_value, formatCount(it)) },
+      )
+    }
+    if (run.climb.hills > 0) {
+      WalkFact(
+        stringResource(R.string.up),
+        stringResource(R.string.metres, run.climb.meters),
+        stringResource(R.string.hills_count, run.climb.hills),
+      )
+    }
+    if (energy != null) {
+      WalkFact(stringResource(R.string.energy), stringResource(R.string.kcal, energy), null)
+    }
+  }
+}
+
+@Composable
+private fun WalkFact(label: String, value: String, detail: String?) {
+  Row(
+    Modifier.fillMaxWidth().height(46.dp).semantics(mergeDescendants = true) {},
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(
+      label,
+      Modifier.width(60.dp),
+      color = Palette.textSecond,
+      maxLines = 1,
+      style = MaterialTheme.typography.bodyLarge,
+    )
+    Text(value, Modifier.weight(1f), color = Palette.text, maxLines = 1, style = Numbers.small)
+    if (detail != null) {
+      Text(
+        detail,
+        color = Palette.textSecond,
+        maxLines = 1,
+        style = MaterialTheme.typography.bodyMedium,
+      )
+    }
+  }
+}
 
 /** The lock, the big pause button, and the voice. */
 @Composable
