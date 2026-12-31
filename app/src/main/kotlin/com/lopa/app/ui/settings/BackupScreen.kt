@@ -243,7 +243,7 @@ private fun HowItIs(
       when {
         saving -> KiloPose.RUNNING
         status.folder == null || waiting > 0 -> KiloPose.STANDING
-        else -> KiloPose.READY
+        else -> KiloPose.RESTING
       },
       Modifier.align(Alignment.BottomEnd)
         .offset(x = 14.dp, y = if (narrow) 16.dp else 20.dp)

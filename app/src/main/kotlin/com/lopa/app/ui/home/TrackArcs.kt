@@ -67,6 +67,7 @@ import com.lopa.app.ui.parts.label
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
+import com.lopa.app.ui.tour.LocalTourPlaces
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -239,6 +240,8 @@ internal fun TrackArcs(track: TrackText, activity: ActivityType, modifier: Modif
   val colors = track.lanes.map { animateColorAsState(it.color, tween(300)) }
   val flag = painterResource(R.drawable.ic_flag)
   val angles = remember { anglesOf() }
+  // The tour has its own Kilo.
+  val touring = LocalTourPlaces.current != null
 
   BoxWithConstraints(modifier.fillMaxWidth()) {
     val scale = maxWidth / DESIGN_WIDTH
@@ -253,7 +256,7 @@ internal fun TrackArcs(track: TrackText, activity: ActivityType, modifier: Modif
             lane(0, main.value, colors[0].value)
             fills.forEachIndexed { index, it -> lane(index + 1, it.value, colors[index + 1].value) }
             if (track.flag) flag(flag)
-            kilo(angles, activity, main.value, stand.value, backwards, track.waits)
+            if (!touring) kilo(angles, activity, main.value, stand.value, backwards, track.waits)
           }
         }
     )

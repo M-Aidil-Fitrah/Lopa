@@ -385,7 +385,12 @@ private fun TourPreview(stop: TourStop) = LopaTheme {
   val places = remember { TourPlaces() }
   CompositionLocalProvider(LocalTourPlaces provides places) {
     MainScreen(ActivityType.RUN, onRecord = {}) {
-      HomeScreen(emptyList(), previewToday, ActivityType.RUN)
+      HomeScreen(
+        emptyList(),
+        previewToday,
+        ActivityType.RUN,
+        weekGoal = WeekGoal(20_000, 6_000, 9_000_000),
+      )
     }
   }
   Tour(places, stop) {}

@@ -340,7 +340,7 @@ private fun ReplayButton(again: Replaying, modifier: Modifier) {
     Arrangement.spacedBy(8.dp),
     Alignment.CenterVertically,
   ) {
-    LopaIcon(if (again.isOn) R.drawable.ic_close else R.drawable.ic_play, 20.dp)
+    LopaIcon(if (again.isOn) R.drawable.ic_close else R.drawable.ic_play, 20.dp, Palette.accent)
     Text(
       stringResource(if (again.isOn) R.string.stop_replay else R.string.replay),
       color = Palette.text,

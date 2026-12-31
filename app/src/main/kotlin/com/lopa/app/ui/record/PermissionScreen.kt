@@ -91,8 +91,8 @@ internal fun PermissionScreen(
         )
       }
       Reason(R.drawable.ic_gps, stringResource(R.string.location_only_recording))
-      Reason(R.drawable.ic_screen, stringResource(R.string.location_screen_off))
-      Reason(R.drawable.ic_lock, stringResource(R.string.location_private))
+      Reason(R.drawable.ic_lock, stringResource(R.string.location_screen_off))
+      Reason(R.drawable.ic_download, stringResource(R.string.location_private))
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
         BigButton(stringResource(R.string.allow_location), onAllow)
         TextLink(stringResource(R.string.later), onLater, Modifier.fillMaxWidth())

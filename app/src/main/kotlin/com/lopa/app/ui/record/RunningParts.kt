@@ -276,7 +276,7 @@ internal fun Controls(
       Alignment.Center,
     ) {
       Icon(
-        painterResource(R.drawable.ic_pause),
+        painterResource(R.drawable.ic_pause_large),
         stringResource(R.string.pause),
         Modifier.size(44.dp),
         Palette.onStrong,
