@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -105,9 +106,17 @@ fun TextBox(
 
 /** One of a few answers. */
 @Composable
-fun Pill(text: String, picked: Boolean, onPick: () -> Unit) {
-  val back by animateColorAsState(if (picked) Palette.cream else Palette.surface)
-  val color by animateColorAsState(if (picked) Palette.deep else Palette.textSecond)
+fun Pill(
+  text: String,
+  picked: Boolean,
+  pickedBack: Color = Palette.cream,
+  pickedText: Color = Palette.deep,
+  otherBack: Color = Palette.surface,
+  otherText: Color = Palette.textSecond,
+  onPick: () -> Unit,
+) {
+  val back by animateColorAsState(if (picked) pickedBack else otherBack)
+  val color by animateColorAsState(if (picked) pickedText else otherText)
   Box(
     Modifier.clip(CircleShape)
       .background(back)
