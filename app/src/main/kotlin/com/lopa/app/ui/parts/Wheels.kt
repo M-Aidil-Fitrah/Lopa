@@ -1,10 +1,5 @@
 package com.lopa.app.ui.parts
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.calculateTargetValue
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -99,8 +94,9 @@ fun Wheels(
           // A single digit stands against what follows it.
           val room = if (between != null && index < wheels.lastIndex) widths[index].toFloat() else 0f
           val x = middleOf(index, widths)
-          turn(it.value, row, measurer, wheels[index], style, x, room, Palette.textFaint) { far ->
-            (1f - far * .33f).coerceIn(0f, .72f)
+          turn(it.at, row, measurer, wheels[index], style, x, room, Palette.textFaint) { far ->
+            // Gone at the edge, before a value can run into what stands above or below the wheels.
+            (1f - far * .33f).coerceIn(0f, .72f) * ((ROWS / 2f - far) * 2).coerceIn(0f, 1f)
           }
         }
       }
@@ -111,7 +107,7 @@ fun Wheels(
         turning.forEachIndexed { index, it ->
           val room = if (between != null && index < wheels.lastIndex) widths[index].toFloat() else 0f
           val x = middleOf(index, widths)
-          turn(it.value, row, measurer, wheels[index], style, x, room, Palette.text) { far ->
+          turn(it.at, row, measurer, wheels[index], style, x, room, Palette.text) { far ->
             (1f - far * 1.6f).coerceIn(0f, 1f)
           }
         }
@@ -148,42 +144,34 @@ private fun DrawScope.middleOf(index: Int, widths: List<Int>): Float {
 }
 
 @Composable
-private fun rememberTurning(index: Int, wheel: Wheel): Animatable<Float, *> {
-  val at = remember(index, wheel.values) { Animatable(wheel.position.toFloat()) }
+private fun rememberTurning(index: Int, wheel: Wheel): Turning {
+  val turning =
+    remember(index, wheel.values) { Turning(wheel.position, wheel.values.lastIndex, wheel.loops) }
   val onTurn by rememberUpdatedState(wheel.onTurn)
   val haptics = LocalHapticFeedback.current
-  LaunchedEffect(at) {
-    snapshotFlow { wheel.at(at.value.roundToInt()) }
+  LaunchedEffect(turning) {
+    snapshotFlow { wheel.at(turning.at.roundToInt()) }
       .drop(1)
       .collect {
         haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
         onTurn(it)
       }
   }
-  return at
+  return turning
 }
 
 /** Takes the finger for one wheel, and says its value to a screen reader. */
 @Composable
-private fun Grip(wheel: Wheel, at: Animatable<Float, *>, row: Float, modifier: Modifier) {
+private fun Grip(wheel: Wheel, turning: Turning, row: Float, modifier: Modifier) {
   val scope = rememberCoroutineScope()
   val last = wheel.values.lastIndex.toFloat()
-  val decay = remember { exponentialDecay<Float>(frictionMultiplier = 1.6f) }
-  val drag = rememberDraggableState { moved ->
-    val to = at.value - moved / row
-    scope.launch { at.snapTo(if (wheel.loops) to else to.coerceIn(-.4f, last + .4f)) }
-  }
   Spacer(
     modifier
       .fillMaxHeight()
       .draggable(
-        drag,
+        rememberDraggableState { moved -> turning.drag(-moved / row) },
         Orientation.Vertical,
-        onDragStopped = { velocity ->
-          val rolls = decay.calculateTargetValue(at.value, -velocity / row)
-          val target = rolls.roundToInt().let { if (wheel.loops) it else wheel.at(it) }
-          at.animateTo(target.toFloat(), SETTLE, -velocity / row)
-        },
+        onDragStopped = { velocity -> turning.letGo(-velocity / row) },
       )
       .clearAndSetSemantics {
         contentDescription = wheel.description
@@ -191,14 +179,12 @@ private fun Grip(wheel: Wheel, at: Animatable<Float, *>, row: Float, modifier: M
         progressBarRangeInfo =
           ProgressBarRangeInfo(wheel.position.toFloat(), 0f..last, wheel.values.size - 2)
         setProgress { to ->
-          scope.launch { at.animateTo(to.roundToInt().toFloat().coerceIn(0f, last), SETTLE) }
+          scope.launch { turning.turnTo(to.roundToInt().coerceIn(wheel.values.indices)) }
           true
         }
       }
   )
 }
-
-private val SETTLE = spring<Float>(dampingRatio = .9f, stiffness = Spring.StiffnessLow)
 
 private inline fun DrawScope.turn(
   at: Float,
