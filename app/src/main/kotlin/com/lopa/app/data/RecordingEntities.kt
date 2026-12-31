@@ -91,7 +91,12 @@ data class PointEntity(
       )
     ],
 )
-data class SplitEntity(val recordingId: String, val km: Int, val movingMs: Long)
+data class SplitEntity(
+  val recordingId: String,
+  val km: Int,
+  val movingMs: Long,
+  val steps: Int? = null,
+)
 
 /** Why a lap ended where it did: planned as a part of intervals, or marked by the runner. */
 enum class LapKind {
@@ -151,8 +156,8 @@ data class Checkpoint(
   val laps: List<Lap> = emptyList(),
 )
 
-/** Moving time spent on one full kilometre. */
-data class Split(val km: Int, val movingMs: Long)
+/** Moving time and steps spent on one full kilometre. Older ones do not know their steps. */
+data class Split(val km: Int, val movingMs: Long, val steps: Int? = null)
 
 /** One lap with its own distance and moving time. */
 data class Lap(val kind: LapKind, val distanceM: Double, val movingMs: Long)

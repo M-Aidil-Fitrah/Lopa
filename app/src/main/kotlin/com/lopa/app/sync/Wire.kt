@@ -34,7 +34,7 @@ internal fun RecordingEntity.toWire(
     deletedAtMs = deletedAtMs,
     name = name,
     feel = feel?.name,
-    splits = splits.map { WireSplit(it.km, it.movingMs) },
+    splits = splits.map { WireSplit(it.km, it.movingMs, it.steps) },
     points =
       points.map {
         WirePoint(it.segment, it.movingMs, it.wallMs, it.lat, it.lon, it.altM, it.accuracyM, it.speedMps)
@@ -68,7 +68,7 @@ internal fun WireRecording.pointEntities() =
     PointEntity(0, id, it.segment, it.movingMs, it.wallMs, it.lat, it.lon, it.altM, it.accuracyM, it.speedMps)
   }
 
-internal fun WireRecording.splitEntities() = splits.map { SplitEntity(id, it.km, it.movingMs) }
+internal fun WireRecording.splitEntities() = splits.map { SplitEntity(id, it.km, it.movingMs, it.steps) }
 
 internal fun WireRecording.lapEntities() =
   laps.mapIndexed { index, it ->

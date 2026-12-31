@@ -274,8 +274,8 @@ class SyncTest {
         PointEntity(0, id, 0, 100, 1_100, -6.2186123456789, 106.8022987654321, 12.25, 4.2f, 2.875f),
         PointEntity(0, id, 1, 200, 1_200, -6.2187, 106.8023, null, 3.79f, null),
       )
-    store.save(id, points, Checkpoint(1_020.5, 330_000, 2, 100, steps = 940, splits = listOf(Split(1, 324_000))))
-    store.finish(id, startedAtMs + 5_000, Checkpoint(1_020.5, 330_000, 2, 100, 940, listOf(Split(1, 324_000))))
+    store.save(id, points, Checkpoint(1_020.5, 330_000, 2, 100, steps = 940, splits = listOf(Split(1, 324_000, 921))))
+    store.finish(id, startedAtMs + 5_000, Checkpoint(1_020.5, 330_000, 2, 100, 940, listOf(Split(1, 324_000, 921))))
     return id
   }
 }

@@ -21,12 +21,13 @@ import kotlinx.coroutines.flow.Flow
       EffortEntity::class,
       ItemEntity::class,
     ],
-  version = 4,
+  version = 5,
   autoMigrations =
     [
       AutoMigration(from = 1, to = 2),
       AutoMigration(from = 2, to = 3),
       AutoMigration(from = 3, to = 4),
+      AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class LopaDatabase : RoomDatabase() {
@@ -74,7 +75,7 @@ interface RecordingDao {
   @Transaction
   suspend fun save(id: String, points: List<PointEntity>, totals: Checkpoint, now: Long) {
     insertPoints(points)
-    insertSplits(totals.splits.map { SplitEntity(id, it.km, it.movingMs) })
+    insertSplits(totals.splits.map { SplitEntity(id, it.km, it.movingMs, it.steps) })
     insertLaps(totals.laps.mapIndexed { i, it -> LapEntity(id, i + 1, it.kind, it.distanceM, it.movingMs) })
     updateTotals(
       id,

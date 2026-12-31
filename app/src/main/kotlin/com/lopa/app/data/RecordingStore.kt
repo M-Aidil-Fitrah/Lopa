@@ -46,7 +46,7 @@ class RecordingStore(
 
   suspend fun lastSegment(id: String): Int? = dao.lastSegment(id)
 
-  suspend fun splits(id: String): List<Split> = dao.splits(id).map { Split(it.km, it.movingMs) }
+  suspend fun splits(id: String): List<Split> = dao.splits(id).map { Split(it.km, it.movingMs, it.steps) }
 
   suspend fun laps(id: String): List<Lap> =
     dao.laps(id).map { Lap(it.kind, it.distanceM, it.movingMs) }

@@ -46,6 +46,7 @@ data class RunState(
   /** Finished laps, and the one that goes on. */
   val laps: List<Lap> = emptyList(),
   val lap: CurrentLap = CurrentLap(),
+  val climb: Climb = Climb(),
 )
 
 /**
@@ -62,6 +63,7 @@ class RunTracker(
   private val stride = Stride(activity)
   private val splits = SplitTracker(resumeFrom?.splits.orEmpty())
   private val laps = LapTracker(workout.parts, resumeFrom?.laps.orEmpty())
+  private val climb = ClimbMeter()
   private var distanceM = resumeFrom?.distanceM ?: 0.0
   private var pointCount = resumeFrom?.pointCount ?: 0
   private var longestGapMs = resumeFrom?.longestGapMs ?: 0
@@ -122,7 +124,10 @@ class RunTracker(
     longestGapMs = longestGapAt(p.elapsedMs)
     lastPointInSegmentMs = p.elapsedMs
     pointCount++
-    if (p.accuracyM <= MAX_ACCURACY_M) stepsSinceGoodPoint = 0
+    if (p.accuracyM <= MAX_ACCURACY_M) {
+      stepsSinceGoodPoint = 0
+      p.altM?.let { climb.add(p.elapsedMs, it) }
+    }
     val wasBridging = filter.isBridging
     val before = filter.movedOnAtMs
     val meters = filter.add(p)
@@ -183,6 +188,7 @@ class RunTracker(
       workout = workout,
       laps = laps.laps,
       lap = laps.current(distanceM, movingMs),
+      climb = climb.climb,
     )
   }
 
@@ -215,7 +221,7 @@ class RunTracker(
     longestGapMs = longestGapAt(nowMs)
     movingBeforeMs = movingAt(stoppedAtMs)
     this.stoppedAtMs = stoppedAtMs
-    splits.update(distanceM, movingBeforeMs)
+    splits.update(distanceM, movingBeforeMs, steps)
   }
 
   /** Continues from the first sign of moving, measuring from where the runner was then. */
@@ -230,7 +236,7 @@ class RunTracker(
     distanceM += meters
     // Steps may be reported a few seconds late.
     lastAddedMs = maxOf(lastAddedMs, atMs)
-    splits.update(distanceM, movingAt(lastAddedMs))
+    splits.update(distanceM, movingAt(lastAddedMs), steps)
     laps.update(distanceM, movingAt(lastAddedMs))
   }
 

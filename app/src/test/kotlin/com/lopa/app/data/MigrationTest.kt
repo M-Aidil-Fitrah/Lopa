@@ -110,6 +110,29 @@ class MigrationTest {
     db.close()
   }
 
+  /** The steps of a kilometre are new in version five. */
+  @Test
+  fun kilometresFromVersionFourSurvive() = runBlocking {
+    val file = File(folder.root, "lopa.db")
+    val old = BundledSQLiteDriver().open(file.path)
+    createStatements(version = 4).forEach { old.execSQL(it) }
+    old.execSQL(
+      "INSERT INTO recording VALUES ('old', 'WALK', 1000, NULL, 1200.0, 700000, 0, 900, 1500, 2000, NULL, NULL, NULL, NULL, 0, NULL)"
+    )
+    old.execSQL("INSERT INTO split VALUES ('old', 1, 690000)")
+    old.execSQL("PRAGMA user_version = 4")
+    old.close()
+
+    val db = open(file)
+    val store = RecordingStore(db.recordings())
+    val before = store.splits("old")
+    assertEquals(listOf(Split(1, 690_000)), before)
+    val second = Split(2, 710_000, 1_390)
+    store.save("old", emptyList(), store.unfinished()!!.checkpoint(before + second))
+    assertEquals(listOf(Split(1, 690_000), second), store.splits("old"))
+    db.close()
+  }
+
   private fun open(file: File): LopaDatabase {
     val context =
       object : ContextWrapper(null) {

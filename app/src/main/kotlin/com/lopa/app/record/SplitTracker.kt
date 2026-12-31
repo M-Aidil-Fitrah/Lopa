@@ -12,14 +12,19 @@ class SplitTracker(done: List<Split> = emptyList()) {
     private set
 
   private var finishedAtMs = done.sumOf { it.movingMs }
+  /** Null when an older kilometre did not know its steps. */
+  private var finishedSteps =
+    if (done.any { it.steps == null }) null else done.sumOf { it.steps ?: 0 }
   private var lastDistanceM = finishedM()
   private var lastMovingMs = finishedAtMs
 
-  fun update(distanceM: Double, movingMs: Long) {
+  /** [steps] is how many the whole recording has so far. */
+  fun update(distanceM: Double, movingMs: Long, steps: Int? = null) {
     while (distanceM >= finishedM() + KILOMETRE_M) {
       val part = (finishedM() + KILOMETRE_M - lastDistanceM) / (distanceM - lastDistanceM)
       val crossedAtMs = lastMovingMs + (part * (movingMs - lastMovingMs)).toLong()
-      splits = splits + Split(splits.size + 1, crossedAtMs - finishedAtMs)
+      splits = splits + Split(splits.size + 1, crossedAtMs - finishedAtMs, stepsSince(steps))
+      finishedSteps = steps
       finishedAtMs = crossedAtMs
     }
     lastDistanceM = distanceM
@@ -31,6 +36,8 @@ class SplitTracker(done: List<Split> = emptyList()) {
     val ms = (movingMs - finishedAtMs).coerceAtLeast(0)
     return CurrentKilometre(splits.size + 1, meters, paceSecPerKm(meters, ms))
   }
+
+  private fun stepsSince(steps: Int?) = finishedSteps?.let { steps?.minus(it) }
 
   private fun finishedM() = splits.size * KILOMETRE_M
 

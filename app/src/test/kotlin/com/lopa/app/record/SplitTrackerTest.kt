@@ -60,6 +60,23 @@ class SplitTrackerTest {
   }
 
   @Test
+  fun everyKilometreHasItsOwnSteps() {
+    tracker.update(1000.0, 700_000, steps = 1_384)
+    tracker.update(1500.0, 1_050_000, steps = 2_100)
+    tracker.update(2000.0, 1_400_000, steps = 2_760)
+    assertEquals(listOf(1_384, 1_376), tracker.splits.map { it.steps })
+  }
+
+  /** A kilometre from before the update has no steps, and the one after it cannot know them. */
+  @Test
+  fun stepsStartOverAfterAKilometreWithoutThem() {
+    val restored = SplitTracker(listOf(Split(1, 340_000)))
+    restored.update(2000.0, 680_000, steps = 2_700)
+    restored.update(3000.0, 1_020_000, steps = 4_050)
+    assertEquals(listOf(null, null, 1_350), restored.splits.map { it.steps })
+  }
+
+  @Test
   fun timeCutByAutoPauseDoesNotBreakTheNextSplit() {
     tracker.update(990.0, 330_000)
     tracker.update(990.0, 325_000)

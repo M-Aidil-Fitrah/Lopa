@@ -31,7 +31,7 @@ data class WireRecording(
   val laps: List<WireLap> = emptyList(),
 )
 
-@Serializable data class WireSplit(val km: Int, val movingMs: Long)
+@Serializable data class WireSplit(val km: Int, val movingMs: Long, val steps: Int? = null)
 
 @Serializable data class WireLap(val kind: String, val distanceM: Double, val movingMs: Long)
 
