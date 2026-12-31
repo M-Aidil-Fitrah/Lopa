@@ -29,6 +29,7 @@ import com.lopa.app.ui.home.HomeRoute
 import com.lopa.app.ui.home.UnfinishedSheet
 import com.lopa.app.ui.parts.NavBar
 import com.lopa.app.ui.parts.Tab
+import com.lopa.app.ui.parts.TopShade
 import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.progress.ProgressRoute
@@ -94,6 +95,7 @@ fun MainScreen(
       ) { shown ->
         kept.SaveableStateProvider(shown.name) { content(shown) }
       }
+      TopShade()
     }
     NavBar(tab, activity, glass, { tab = it }, onRecord, Modifier.align(Alignment.BottomCenter))
   }

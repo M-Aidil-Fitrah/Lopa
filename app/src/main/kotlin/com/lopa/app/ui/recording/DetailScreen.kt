@@ -63,6 +63,7 @@ import com.lopa.app.ui.map.MapCredit
 import com.lopa.app.ui.map.RoutePicture
 import com.lopa.app.ui.parts.Figure
 import com.lopa.app.ui.parts.RoundButton
+import com.lopa.app.ui.parts.TopShade
 import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.rememberGlassSource
 import com.lopa.app.ui.theme.LopaTheme
@@ -105,9 +106,14 @@ private fun DetailScreen(
   var confirming by rememberSaveable { mutableStateOf(false) }
   val name = nameOf(recording)
   val glass = rememberGlassSource()
+  val scroll = rememberScrollState()
   Box(Modifier.fillMaxSize()) {
     Column(
-      Modifier.fillMaxSize().behindGlass(glass).background(Palette.ground).verticalScroll(rememberScrollState()).navigationBarsPadding()
+      Modifier.fillMaxSize()
+        .behindGlass(glass)
+        .background(Palette.ground)
+        .verticalScroll(scroll)
+        .navigationBarsPadding()
     ) {
       Way(recording, route)
       Column(
@@ -129,6 +135,8 @@ private fun DetailScreen(
         More(recording)
       }
     }
+    // The map may lie under the clock, the words below it may not.
+    TopShade { (scroll.value / 160.dp.toPx()).coerceIn(0f, 1f) }
     Row(
       Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 20.dp, vertical = 8.dp),
       Arrangement.spacedBy(12.dp),
