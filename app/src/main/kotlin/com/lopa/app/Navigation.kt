@@ -24,6 +24,8 @@ import com.lopa.app.ui.route.DrawRouteRoute
 import com.lopa.app.ui.route.MeasureRoute
 import com.lopa.app.ui.route.RegularRouteRoute
 import com.lopa.app.ui.route.RoutesRoute
+import com.lopa.app.ui.settings.BackupRoute
+import com.lopa.app.ui.settings.ImportRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
 import com.lopa.app.ui.share.ShareRoute
@@ -143,11 +145,19 @@ fun MainNavigation() {
           SettingsRoute(
             onPurpose = { screens.open(key, ChoosePurpose) },
             onShoe = { screens.open(key, ShoeDetail(it)) },
-            onSync = { screens.open(key, SyncPreferences) },
+            onImport = { screens.open(key, ImportRuns) },
+            onBackup = { screens.open(key, BackupPreferences) },
             onBack = { screens.close(key) },
           )
         }
         entry<ShoeDetail> { key -> ShoeRoute(key.id, onClose = { screens.close(key) }) }
+        entry<ImportRuns> { key -> ImportRoute(onBack = { screens.close(key) }) }
+        entry<BackupPreferences> { key ->
+          BackupRoute(
+            onServer = { screens.open(key, SyncPreferences) },
+            onBack = { screens.close(key) },
+          )
+        }
         entry<SyncPreferences> { key -> SyncRoute(onBack = { screens.close(key) }) }
       },
   )

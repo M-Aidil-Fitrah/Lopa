@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lopa.app.R
@@ -26,16 +28,18 @@ import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.parts.Toggle
 import com.lopa.app.ui.theme.Palette
 
-/** Lines that belong together, under a name. */
+/** Lines that belong together, mostly under a name. */
 @Composable
-internal fun Group(title: String, content: @Composable () -> Unit) {
+internal fun Group(title: String? = null, content: @Composable () -> Unit) {
   Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Text(
-      title,
-      Modifier.semantics { heading() },
-      color = Palette.text,
-      style = MaterialTheme.typography.titleLarge,
-    )
+    if (title != null) {
+      Text(
+        title,
+        Modifier.semantics { heading() },
+        color = Palette.text,
+        style = MaterialTheme.typography.titleLarge,
+      )
+    }
     Column(
       Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Palette.surface)
     ) {
@@ -96,5 +100,20 @@ private fun Line(
       )
     }
     end()
+  }
+}
+
+/** What went wrong, and what to do about it. */
+@Composable
+internal fun Problem(text: String, @DrawableRes icon: Int = R.drawable.ic_close) {
+  Row(
+    Modifier.fillMaxWidth()
+      .background(Palette.redDark, RoundedCornerShape(20.dp))
+      .padding(horizontal = 16.dp, vertical = 14.dp)
+      .semantics { liveRegion = LiveRegionMode.Polite },
+    Arrangement.spacedBy(12.dp),
+  ) {
+    LopaIcon(icon, 20.dp, Palette.red)
+    Text(text, color = Palette.text, style = MaterialTheme.typography.bodyMedium)
   }
 }

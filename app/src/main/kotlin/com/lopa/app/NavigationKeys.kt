@@ -50,3 +50,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class ShoeDetail(val id: String?) : NavKey
 
 @Serializable data object SyncPreferences : NavKey
+
+/** Runs from a watch or from Strava. */
+@Serializable data object ImportRuns : NavKey
+
+@Serializable data object BackupPreferences : NavKey

@@ -72,20 +72,24 @@ fun BigButton(
   color: Color = Palette.run,
   enabled: Boolean = true,
   height: Dp = 64.dp,
+  @DrawableRes icon: Int? = null,
 ) {
   val quiet = color == Palette.raised || color == Color.Transparent
-  Box(
+  val ink = if (!enabled) Palette.textFaint else if (quiet) Palette.text else Palette.onBright
+  Row(
     modifier
       .fillMaxWidth()
       .pressable(enabled, onClick, RoundedCornerShape(24.dp))
       .background(if (enabled) color else Palette.raised)
       .heightIn(min = height)
       .padding(horizontal = 20.dp, vertical = 12.dp),
-    Alignment.Center,
+    Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    Alignment.CenterVertically,
   ) {
+    if (icon != null) LopaIcon(icon, 20.dp, ink)
     Text(
       text,
-      color = if (!enabled) Palette.textFaint else if (quiet) Palette.text else Palette.onBright,
+      color = ink,
       textAlign = TextAlign.Center,
       style = MaterialTheme.typography.titleLarge,
     )

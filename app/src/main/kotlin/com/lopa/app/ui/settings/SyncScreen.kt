@@ -151,7 +151,7 @@ private fun NotConnected(work: SyncWork, onConnect: (String, String) -> Unit) {
         secret = true,
       )
     }
-    work.problem?.let { Problem(stringResource(it.whileConnecting)) }
+    work.problem?.let { Problem(stringResource(it.whileConnecting), R.drawable.ic_cloud) }
   }
   BigButton(
     stringResource(if (connecting) R.string.connecting else R.string.connect),
@@ -189,8 +189,8 @@ private fun Connected(
       filled = if (waiting == 0) 1f else .5f,
       back = if (waiting == 0) Palette.walk else Palette.amber,
     )
-    if (problem != null) Problem(stringResource(problem.later))
-    if (status.refused > 0) Problem(stringResource(R.string.refused_by_server, status.refused))
+    if (problem != null) Problem(stringResource(problem.later), R.drawable.ic_cloud)
+    if (status.refused > 0) Problem(stringResource(R.string.refused_by_server, status.refused), R.drawable.ic_cloud)
   }
   Group(stringResource(R.string.copy_of_recordings)) {
     Open(
@@ -272,20 +272,6 @@ private fun Lane(
       Text(title, color = Palette.onBright, style = MaterialTheme.typography.titleLarge)
       Text(text, color = Palette.onBright, style = MaterialTheme.typography.bodyMedium)
     }
-  }
-}
-
-@Composable
-private fun Problem(text: String) {
-  Row(
-    Modifier.fillMaxWidth()
-      .background(Palette.redDark, RoundedCornerShape(20.dp))
-      .padding(horizontal = 16.dp, vertical = 14.dp)
-      .semantics { liveRegion = LiveRegionMode.Polite },
-    Arrangement.spacedBy(12.dp),
-  ) {
-    LopaIcon(R.drawable.ic_cloud, 20.dp, Palette.red)
-    Text(text, color = Palette.text, style = MaterialTheme.typography.bodyMedium)
   }
 }
 

@@ -1,5 +1,6 @@
 package com.lopa.app.ui.recording
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
@@ -44,17 +45,30 @@ fun WithRecording(id: String, onGone: () -> Unit, content: @Composable (Recordin
 fun nameOf(recording: RecordingEntity): String =
   recording.name ?: usualName(recording.activity, recording.startedAtMs)
 
+/** The same outside of a screen. */
+fun Resources.nameOf(recording: RecordingEntity): String =
+  recording.name
+    ?: getString(
+      R.string.usual_name,
+      getString(labelOf(recording.activity)),
+      getString(partOfDay(recording.startedAtMs)),
+    )
+
 @Composable
-fun usualName(activity: ActivityType, startedAtMs: Long): String {
-  val part =
-    when (dayPart(startedAtMs, ZoneId.systemDefault())) {
-      DayPart.MORNING -> R.string.morning
-      DayPart.NOON -> R.string.noon
-      DayPart.AFTERNOON -> R.string.afternoon
-      DayPart.NIGHT -> R.string.night
-    }
-  return stringResource(R.string.usual_name, stringResource(labelOf(activity)), stringResource(part))
-}
+fun usualName(activity: ActivityType, startedAtMs: Long): String =
+  stringResource(
+    R.string.usual_name,
+    stringResource(labelOf(activity)),
+    stringResource(partOfDay(startedAtMs)),
+  )
+
+private fun partOfDay(startedAtMs: Long): Int =
+  when (dayPart(startedAtMs, ZoneId.systemDefault())) {
+    DayPart.MORNING -> R.string.morning
+    DayPart.NOON -> R.string.noon
+    DayPart.AFTERNOON -> R.string.afternoon
+    DayPart.NIGHT -> R.string.night
+  }
 
 fun labelOf(activity: ActivityType): Int =
   if (activity == ActivityType.RUN) R.string.run else R.string.walk

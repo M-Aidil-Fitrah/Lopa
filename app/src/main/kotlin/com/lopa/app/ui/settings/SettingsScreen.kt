@@ -47,6 +47,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.R
+import com.lopa.app.backup.BackupStatus
 import com.lopa.app.data.Split
 import com.lopa.app.settings.Purpose
 import com.lopa.app.ui.kilo.Kilo
@@ -74,7 +75,8 @@ import kotlinx.coroutines.flow.catch
 fun SettingsRoute(
   onPurpose: () -> Unit,
   onShoe: (String?) -> Unit,
-  onSync: () -> Unit,
+  onImport: () -> Unit,
+  onBackup: () -> Unit,
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -96,7 +98,9 @@ fun SettingsRoute(
   val purpose by settings.purpose.collectAsStateWithLifecycle()
   val weightKg by settings.weightKg.collectAsStateWithLifecycle()
   val sync by app.sync.status.collectAsStateWithLifecycle()
-  val waiting by app.sync.waiting.collectAsStateWithLifecycle(0)
+  val backup by app.backup.status.collectAsStateWithLifecycle()
+  val exporting by app.backup.work.collectAsStateWithLifecycle()
+  val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(emptyList())
   SettingsScreen(
     autoPause = autoPause,
     voice = voice,
@@ -106,8 +110,9 @@ fun SettingsRoute(
     purpose = purpose,
     weightKg = weightKg,
     onWeight = settings::weigh,
-    syncDetail =
-      if (sync.address == null) stringResource(R.string.sync_detail) else syncTitle(waiting),
+    backupDetail = backupDetail(backup),
+    onlyHere = backup.folder == null && sync.address == null,
+    exportDetail = exportDetail(exporting),
     onAutoPause = settings.autoPause::set,
     onVoice = settings.voice::set,
     onKeepScreenOn = settings.keepScreenOn::set,
@@ -118,7 +123,9 @@ fun SettingsRoute(
     onPurpose = onPurpose,
     shoes = rememberShoes().orEmpty(),
     onShoe = onShoe,
-    onSync = onSync,
+    onImport = onImport,
+    onBackup = onBackup,
+    onExport = rememberExportAll().takeIf { recordings.any { it.pointCount > 0 } },
     onBack = onBack,
   )
 }
@@ -130,7 +137,9 @@ private fun SettingsScreen(
   keepScreenOn: Boolean,
   voiceState: VoiceState,
   xiaomi: Boolean,
-  syncDetail: String,
+  backupDetail: String,
+  onlyHere: Boolean = false,
+  exportDetail: String = "",
   purpose: Purpose? = null,
   shoes: List<WornShoe> = emptyList(),
   onShoe: (String?) -> Unit = {},
@@ -144,7 +153,9 @@ private fun SettingsScreen(
   onAutostart: () -> Unit = {},
   onBattery: () -> Unit = {},
   onPurpose: () -> Unit = {},
-  onSync: () -> Unit = {},
+  onImport: () -> Unit = {},
+  onBackup: () -> Unit = {},
+  onExport: (() -> Unit)? = null,
   onBack: () -> Unit = {},
 ) {
   Column(Modifier.fillMaxSize().background(Palette.ground)) {
@@ -211,8 +222,31 @@ private fun SettingsScreen(
           onPurpose,
         )
       }
-      Group(stringResource(R.string.copy_of_recordings)) {
-        Open(R.drawable.ic_cloud, stringResource(R.string.sync), syncDetail, onSync)
+      Group(stringResource(R.string.data)) {
+        Open(
+          R.drawable.ic_watch,
+          stringResource(R.string.watch),
+          stringResource(R.string.watch_detail),
+          onImport,
+        )
+        Open(
+          R.drawable.ic_download,
+          stringResource(R.string.strava_archive),
+          stringResource(R.string.strava_archive_detail),
+          onImport,
+        )
+        if (onExport != null) {
+          Open(R.drawable.ic_share, stringResource(R.string.export_gpx), exportDetail, onExport)
+        }
+        Open(R.drawable.ic_upload, stringResource(R.string.backup), backupDetail, onBackup)
+        if (onlyHere) {
+          Text(
+            stringResource(R.string.all_on_phone),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+            color = Palette.textSecond,
+            style = MaterialTheme.typography.bodyMedium,
+          )
+        }
       }
       if (xiaomi) {
         Group(stringResource(R.string.keep_recording_alive)) {
@@ -233,6 +267,15 @@ private fun SettingsScreen(
     }
   }
 }
+
+@Composable
+private fun backupDetail(status: BackupStatus): String =
+  when {
+    status.folder == null -> stringResource(R.string.backup_detail)
+    status.problem != null -> stringResource(R.string.backup_failed)
+    status.lastSavedAtMs != null -> lastBackup(status.lastSavedAtMs)
+    else -> stringResource(R.string.first_backup_soon)
+  }
 
 /** Kilo says how a kilometre sounds. */
 @Composable
@@ -345,11 +388,11 @@ private val EXAMPLE = Split(km = 4, movingMs = 318_000)
 @Preview(name = "pengaturan", widthDp = 412, heightDp = 915)
 @Composable
 private fun SettingsPreview() = LopaTheme {
-  SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true, "Simpan salinan di servermu sendiri", shoes = previewShoes)
+  SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true, "Simpan salinan di folder pilihanmu", onlyHere = true, exportDetail = "Semua lari dalam satu file", onExport = {}, shoes = previewShoes)
 }
 
 @Preview(name = "tanpasuara", widthDp = 412, heightDp = 640)
 @Composable
 private fun MissingVoicePreview() = LopaTheme {
-  SettingsScreen(false, voice = true, keepScreenOn = true, VoiceState.MISSING, xiaomi = false, "3 rekaman menunggu dikirim")
+  SettingsScreen(false, voice = true, keepScreenOn = true, VoiceState.MISSING, xiaomi = false, "Terakhir hari ini, 06.15")
 }
