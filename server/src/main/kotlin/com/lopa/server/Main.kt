@@ -23,7 +23,7 @@ fun main() {
     )
   migrate(database)
   embeddedServer(Netty, port = config.port, host = "0.0.0.0") {
-      lopa(Recordings(database), config.token)
+      lopa(Recordings(database), Items(database), config.token)
     }
     .start(wait = true)
 }

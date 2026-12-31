@@ -1,6 +1,6 @@
 # Server Lopa
 
-Menyimpan salinan rekaman dari HP. Ditulis dengan Kotlin (Ktor) dan PostgreSQL.
+Menyimpan salinan rekaman dan target dari HP. Ditulis dengan Kotlin (Ktor) dan PostgreSQL.
 
 ## Memasang di Coolify
 
@@ -43,6 +43,8 @@ Semua alamat kecuali `/health` membutuhkan `Authorization: Bearer <token>`.
 | `PUT /v1/recordings/{id}` | Simpan satu rekaman beserta titik GPS-nya, JSON terkompresi gzip. `409` kalau server punya versi yang lebih baru |
 | `GET /v1/recordings?since=<ms>` | Ringkasan yang berubah setelah waktu itu |
 | `GET /v1/recordings/{id}` | Satu rekaman lengkap |
+| `PUT /v1/items/{kind}/{id}` | Simpan satu data kecil, misalnya target. `409` kalau server punya versi yang lebih baru |
+| `GET /v1/items` | Semua data kecil, termasuk tanda yang sudah dihapus |
 | `GET /health` | `ok` kalau server dan databasenya hidup |
 
 ## Mengembangkan

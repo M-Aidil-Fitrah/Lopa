@@ -1,5 +1,6 @@
 package com.lopa.server
 
+import com.lopa.wire.WireItem
 import com.lopa.wire.WireRecording
 import com.lopa.wire.wireJson
 import io.ktor.http.ContentType
@@ -33,7 +34,7 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("lopa")
 
-fun Application.lopa(recordings: Recordings, token: String) {
+fun Application.lopa(recordings: Recordings, items: Items, token: String) {
   val door = Door(token)
 
   intercept(ApplicationCallPipeline.Monitoring) {
@@ -83,11 +84,27 @@ fun Application.lopa(recordings: Recordings, token: String) {
 
     put("/v1/recordings/{id}") {
       door.check(call)
-      val recording = call.recording()
+      val recording = call.unpack<WireRecording>()
       if (uuidOf(recording.id) == null || recording.id != call.parameters["id"]) {
         throw Refused(HttpStatusCode.BadRequest)
       }
       val saved = withContext(Dispatchers.IO) { recordings.save(recording) }
+      call.respond(if (saved) HttpStatusCode.NoContent else HttpStatusCode.Conflict)
+    }
+
+    get("/v1/items") {
+      door.check(call)
+      val all = withContext(Dispatchers.IO) { items.all() }
+      call.respondText(wireJson.encodeToString(all), ContentType.Application.Json)
+    }
+
+    put("/v1/items/{kind}/{id}") {
+      door.check(call)
+      val item = call.unpack<WireItem>()
+      if (item.kind != call.parameters["kind"] || item.id != call.parameters["id"] || !item.isNamed()) {
+        throw Refused(HttpStatusCode.BadRequest)
+      }
+      val saved = withContext(Dispatchers.IO) { items.save(item) }
       call.respond(if (saved) HttpStatusCode.NoContent else HttpStatusCode.Conflict)
     }
   }
@@ -103,13 +120,13 @@ private fun Door.check(call: ApplicationCall) {
   }
 }
 
-private suspend fun ApplicationCall.recording(): WireRecording {
+private suspend inline fun <reified T> ApplicationCall.unpack(): T {
   if ((request.contentLength() ?: 0) > MOST_BYTES) throw TooLarge()
   val packed = receiveChannel().readBuffer(MOST_BYTES + 1L).readByteArray()
   if (packed.size > MOST_BYTES) throw TooLarge()
   return withContext(Dispatchers.Default) {
     try {
-      wireJson.decodeFromString<WireRecording>(gunzip(packed, MOST_UNPACKED_BYTES))
+      wireJson.decodeFromString<T>(gunzip(packed, MOST_UNPACKED_BYTES))
     } catch (_: IOException) {
       throw Refused(HttpStatusCode.BadRequest)
     } catch (_: SerializationException) {
@@ -117,6 +134,10 @@ private suspend fun ApplicationCall.recording(): WireRecording {
     }
   }
 }
+
+private fun WireItem.isNamed() = NAME.matches(kind) && NAME.matches(id)
+
+private val NAME = Regex("[A-Za-z0-9_-]{1,64}")
 
 /** Only the usual way of writing one, because `UUID.fromString` also accepts "1-1-1-1-1". */
 private fun uuidOf(text: String?): UUID? =

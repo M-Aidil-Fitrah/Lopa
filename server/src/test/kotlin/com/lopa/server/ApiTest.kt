@@ -3,6 +3,7 @@ package com.lopa.server
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
+import com.lopa.wire.WireItem
 import com.lopa.wire.WirePoint
 import com.lopa.wire.WireRecording
 import com.lopa.wire.WireSplit
@@ -57,9 +58,11 @@ class ApiTest {
         ),
     )
 
+  private val goal = WireItem("time-goal", "FIVE_KM", updatedAtMs = 10, body = """{"movingMs":1500000}""")
+
   @AfterTest
   fun empty() {
-    database.connection.use { it.createStatement().execute("TRUNCATE recording CASCADE") }
+    database.connection.use { it.createStatement().execute("TRUNCATE recording, item CASCADE") }
   }
 
   @Test
@@ -180,6 +183,33 @@ class ApiTest {
   }
 
   @Test
+  fun anItemComesBackExactlyAsSentAndTheNewestStays() = api {
+    assertEquals(HttpStatusCode.NoContent, send(goal).status)
+    assertEquals(listOf(goal), items())
+    val changed = goal.copy(updatedAtMs = 20, body = """{"movingMs":1440000}""")
+    assertEquals(HttpStatusCode.NoContent, send(changed).status)
+    assertEquals(HttpStatusCode.Conflict, send(goal).status)
+    // The same id in another kind is something else.
+    val other = goal.copy(kind = "shoe", updatedAtMs = 30)
+    send(other)
+    assertEquals(listOf(changed, other), items())
+    send(changed.copy(updatedAtMs = 40, body = null))
+    assertEquals(listOf(other, changed.copy(updatedAtMs = 40, body = null)), items())
+  }
+
+  @Test
+  fun itemsNeedTheTokenAndARightName() = api {
+    assertEquals(HttpStatusCode.Unauthorized, send(goal, token = "wrong").status)
+    assertEquals(HttpStatusCode.Unauthorized, read("/v1/items", token = null).status)
+    assertEquals(HttpStatusCode.BadRequest, send(goal, path = "time-goal/TEN_KM").status)
+    assertEquals(HttpStatusCode.BadRequest, send(goal, path = "shoe/FIVE_KM").status)
+    assertEquals(HttpStatusCode.BadRequest, send(goal.copy(id = "a.b"), path = "time-goal/a.b").status)
+    assertEquals(HttpStatusCode.BadRequest, send(goal.copy(id = "a".repeat(65)), path = "time-goal/" + "a".repeat(65)).status)
+    assertEquals(HttpStatusCode.NoContent, send(goal.copy(body = "a\u0000b")).status)
+    assertEquals("ab", items().single().body)
+  }
+
+  @Test
   fun theLogNeverHasAPlaceOrTheToken() {
     val lines = ListAppender<ILoggingEvent>().apply { start() }
     val root = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME) as Logger
@@ -197,12 +227,25 @@ class ApiTest {
   }
 
   private fun api(source: DataSource = database, test: suspend HttpClient.() -> Unit) = testApplication {
-    application { lopa(Recordings(source), TOKEN) }
+    application { lopa(Recordings(source), Items(source), TOKEN) }
     client.test()
   }
 
   private suspend fun HttpClient.send(recording: WireRecording, token: String? = TOKEN) =
     put(recording.id, gzip(wireJson.encodeToString(recording)), token)
+
+  private suspend fun HttpClient.send(
+    item: WireItem,
+    token: String? = TOKEN,
+    path: String = "${item.kind}/${item.id}",
+  ): HttpResponse =
+    put("/v1/items/$path") {
+      if (token != null) header(HttpHeaders.Authorization, "Bearer $token")
+      setBody(gzip(wireJson.encodeToString(item)))
+    }
+
+  private suspend fun HttpClient.items(): List<WireItem> =
+    wireJson.decodeFromString(read("/v1/items").bodyAsText())
 
   private suspend fun HttpClient.put(id: String, body: ByteArray, token: String? = TOKEN): HttpResponse =
     put("/v1/recordings/$id") {
