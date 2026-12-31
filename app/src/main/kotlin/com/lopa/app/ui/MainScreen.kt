@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.data.ActivityType
+import com.lopa.app.data.RaceDistance
 import com.lopa.app.ui.history.HistoryRoute
 import com.lopa.app.ui.home.HomeRoute
 import com.lopa.app.ui.home.UnfinishedSheet
@@ -30,6 +31,7 @@ import com.lopa.app.ui.parts.NavBar
 import com.lopa.app.ui.parts.Tab
 import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.rememberGlassSource
+import com.lopa.app.ui.progress.ProgressRoute
 import com.lopa.app.ui.record.recordViewModel
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.tour.LocalTourPlaces
@@ -37,7 +39,13 @@ import com.lopa.app.ui.tour.Tour
 import com.lopa.app.ui.tour.TourPlaces
 
 @Composable
-fun MainRoute(onRecord: () -> Unit, onOpen: (String) -> Unit, onOpenSettings: () -> Unit) {
+fun MainRoute(
+  onRecord: () -> Unit,
+  onOpen: (String) -> Unit,
+  onOpenSettings: () -> Unit,
+  onGoal: (RaceDistance?) -> Unit,
+  onWeekGoal: () -> Unit,
+) {
   val settings = (LocalContext.current.applicationContext as LopaApp).settings
   val activity by settings.activity.collectAsStateWithLifecycle()
   val viewModel = recordViewModel()
@@ -47,8 +55,9 @@ fun MainRoute(onRecord: () -> Unit, onOpen: (String) -> Unit, onOpenSettings: ()
   CompositionLocalProvider(LocalTourPlaces provides places.takeIf { !tourSeen }) {
     MainScreen(activity, onRecord) { tab ->
       when (tab) {
-        Tab.HOME -> HomeRoute(activity, settings::pick, onOpen, onOpenSettings)
+        Tab.HOME -> HomeRoute(activity, settings::pick, onOpen, onOpenSettings, onGoal, onWeekGoal)
         Tab.HISTORY -> HistoryRoute(onOpen)
+        Tab.PROGRESS -> ProgressRoute(onOpen, onGoal)
       }
     }
   }
@@ -70,9 +79,10 @@ fun MainRoute(onRecord: () -> Unit, onOpen: (String) -> Unit, onOpenSettings: ()
 fun MainScreen(
   activity: ActivityType,
   onRecord: () -> Unit,
+  first: Tab = Tab.HOME,
   content: @Composable (Tab) -> Unit,
 ) {
-  var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+  var tab by rememberSaveable { mutableStateOf(first) }
   val kept = rememberSaveableStateHolder()
   val glass = rememberGlassSource()
   BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }

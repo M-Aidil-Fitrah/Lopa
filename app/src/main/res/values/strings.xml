@@ -34,7 +34,7 @@
     <string name="steps">Langkah</string>
     <string name="pace_of_km">Pace km ke-%1$d</string>
     <string name="km_number">Km %1$d</string>
-    <string name="kilometres">%1$s km</string>
+    <string name="kilometres">%1$s&#160;km</string>
     <string name="pace_per_km">%1$s /km</string>
 
     <string name="gps_wait">Mencari</string>
@@ -203,15 +203,81 @@
 
     <string name="skip_opening">Lopa, ketuk untuk lewati</string>
     <string name="tour_activity">Pilih lari atau jalan</string>
-    <string name="tour_activity_text">Beranda dan rekaman ikut berganti</string>
+    <string name="tour_activity_text">Beranda, target, dan rekaman ikut berganti</string>
     <string name="tour_week">Ini lintasan mingguanmu</string>
-    <string name="tour_week_text">Garisnya memanjang setiap kali kamu lari atau jalan, dan mulai lagi tiap Senin</string>
+    <string name="tour_week_text">Garisnya memanjang tiap kali kamu lari atau jalan. Kalau sampai ke bendera, target minggu ini tercapai</string>
     <string name="tour_record">Tekan tombol ini untuk merekam</string>
     <string name="tour_record_text">Peta, jarak, dan pace langsung berjalan</string>
-    <string name="tour_history">Lihat lagi di Riwayat</string>
-    <string name="tour_history_text">Setiap rekaman tersimpan dengan rute dan pace tiap km</string>
+    <string name="tour_progress">Lihat kemajuanmu</string>
+    <string name="tour_progress_text">Rekor, target, dan grafik pace dikumpulkan di Progres</string>
     <string name="tour_skip">Lewati</string>
     <string name="tour_next">Lanjut</string>
     <string name="tour_done">Mulai</string>
     <string name="tour_step">Langkah %1$d dari %2$d</string>
+
+    <string name="progress">Progres</string>
+    <string name="pace_this_week">Pace rata-rata minggu ini</string>
+    <string name="pace_this_month">Pace rata-rata bulan ini</string>
+    <string name="pace_last">Pace rata-rata terakhir</string>
+    <string name="faster_than">/km, %1$d detik lebih cepat dari %2$s</string>
+    <string name="slower_than">/km, %1$d detik lebih lambat dari %2$s</string>
+    <string name="same_as">/km, sama dengan %1$s</string>
+    <string name="pace_from_to">Pace dari %1$s menjadi %2$s</string>
+    <string name="no_runs">Belum ada lari. Pace, rekor, dan perkiraan muncul setelah lari pertamamu.</string>
+    <string name="no_runs_in_span">Belum ada lari di rentang ini.</string>
+    <string name="eight_weeks">8 minggu</string>
+    <string name="six_months">6 bulan</string>
+    <string name="one_year">1 tahun</string>
+    <string name="records">Rekor</string>
+    <string name="never">belum pernah</string>
+    <string name="today_word">hari ini</string>
+    <string name="estimate">Perkiraan %1$s</string>
+    <string name="estimated_from">Dihitung dari lari 4 minggu terakhir.</string>
+    <string name="no_estimate">Perkiraan 5 dan 10 km muncul setelah lari minimal 3 km dalam 4 minggu terakhir.</string>
+
+    <string name="new_goal">Target baru</string>
+    <string name="edit_goal">Ubah target</string>
+    <string name="save_goal">Simpan target</string>
+    <string name="remove_goal">Hapus target</string>
+    <string name="goal_under">%1$s di bawah %2$s</string>
+    <string name="goal_left">Kurang %1$s lagi</string>
+    <string name="goal_left_from_record">Tinggal %1$s lagi dari rekor %2$s</string>
+    <string name="goal_reached">Tercapai</string>
+    <string name="goal_never">Belum pernah lari %1$s</string>
+    <string name="goal_word">target</string>
+    <string name="record_now">rekor sekarang</string>
+    <string name="per_week">Per minggu</string>
+    <string name="run_this_far">Lari sejauh</string>
+    <string name="in_time">Dalam waktu</string>
+    <string name="in_hours">Dalam waktu, jam dan menit</string>
+    <string name="hours_word">Jam</string>
+    <string name="minutes_word">Menit</string>
+    <string name="seconds_word">Detik</string>
+    <string name="needed_pace">Pace yang dibutuhkan</string>
+    <string name="current_record">Rekor sekarang</string>
+    <string name="record_is_faster">Rekormu sudah lebih cepat</string>
+    <string name="reach_every_week">Yang ingin dicapai tiap minggu</string>
+    <string name="week_run">Lari, km</string>
+    <string name="week_walk">Jalan, km</string>
+    <string name="week_time">Waktu, jam</string>
+    <string name="no_goal">–</string>
+    <string name="hour">jam</string>
+    <string name="from_goal_this_week">dari %1$s km minggu ini</string>
+    <string name="week_done_of_goal">%1$s km minggu ini, %2$d persen dari target</string>
+    <string name="set_week_goal">Atur target mingguan</string>
+    <string name="km_of_goal">%1$s dari %2$s km</string>
+    <string name="time_of_goal">%1$s dari %2$s</string>
+
+    <string name="new_record_short">Rekor %1$s baru</string>
+    <string name="new_record_time">Rekor %1$s baru, %2$s</string>
+    <string name="first_time_over">%1$s pertamamu, %2$s</string>
+    <string name="record_time">Rekor %1$s, %2$s</string>
+    <string name="record_of">Rekor %1$s</string>
+    <string name="faster_than_old_record">%1$d detik lebih cepat dari rekor lama</string>
+    <string name="first_over_distance">Waktu pertamamu di jarak ini</string>
+    <string name="best_parts">Potongan terbaik</string>
+    <string name="record_new">rekor baru</string>
+    <string name="record_stays">rekor %1$s</string>
+    <string name="rest_not_counted">Berhenti %1$s tidak dihitung</string>
+
 </resources>

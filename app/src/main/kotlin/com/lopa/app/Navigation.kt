@@ -12,6 +12,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.lopa.app.record.RunStatus
 import com.lopa.app.ui.MainRoute
+import com.lopa.app.ui.progress.GoalRoute
 import com.lopa.app.ui.record.RecordRoute
 import com.lopa.app.ui.recording.DetailRoute
 import com.lopa.app.ui.recording.EditRoute
@@ -46,8 +47,14 @@ fun MainNavigation() {
             onRecord = { screens.open(key, Record) },
             onOpen = { id -> screens.open(key, RecordingDetail(id)) },
             onOpenSettings = { screens.open(key, Preferences) },
+            onGoal = { screens.open(key, EditTimeGoal(it)) },
+            onWeekGoal = { screens.open(key, EditWeekGoal) },
           )
         }
+        entry<EditTimeGoal> { key ->
+          GoalRoute(key.distance, weekly = false, onClose = { screens.close(key) })
+        }
+        entry<EditWeekGoal> { key -> GoalRoute(null, weekly = true, onClose = { screens.close(key) }) }
         entry<Record> { key -> RecordRoute(onClose = { screens.close(key) }) }
         entry<SaveRecording> { key ->
           SaveRoute(

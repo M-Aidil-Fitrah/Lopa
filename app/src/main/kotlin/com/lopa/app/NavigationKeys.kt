@@ -1,6 +1,7 @@
 package com.lopa.app
 
 import androidx.navigation3.runtime.NavKey
+import com.lopa.app.data.RaceDistance
 import kotlinx.serialization.Serializable
 
 /** The tabs. */
@@ -13,6 +14,11 @@ import kotlinx.serialization.Serializable
 @Serializable data class RecordingDetail(val id: String) : NavKey
 
 @Serializable data class EditRecording(val id: String) : NavKey
+
+/** A time over [distance], or over a distance that has no goal yet. */
+@Serializable data class EditTimeGoal(val distance: RaceDistance?) : NavKey
+
+@Serializable data object EditWeekGoal : NavKey
 
 @Serializable data object Preferences : NavKey
 

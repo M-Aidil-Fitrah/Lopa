@@ -1,6 +1,8 @@
 package com.lopa.app
 
 import androidx.navigation3.runtime.NavKey
+import com.lopa.app.data.RaceDistance
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -47,5 +49,13 @@ class NavigationTest {
     screens.showSaving("a")
     screens.showSaving("a")
     assertEquals(listOf(Main, save), screens)
+  }
+
+  /** Android can stop the app in the background and open the same screen again. */
+  @Test
+  fun theGoalScreenKeepsItsDistance() {
+    for (key in listOf(EditTimeGoal(RaceDistance.FIVE_KM), EditTimeGoal(null))) {
+      assertEquals(key, Json.decodeFromString<EditTimeGoal>(Json.encodeToString(key)))
+    }
   }
 }

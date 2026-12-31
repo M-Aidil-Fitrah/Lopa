@@ -132,7 +132,7 @@ private fun Balloon(stop: TourStop, target: Rect, onSkip: () -> Unit, onNext: ()
           TourStop.ACTIVITY -> Kilo(KiloPose.STANDING, Modifier.size(KILO))
           TourStop.WEEK -> MovingKilo(ActivityType.WALK, Modifier.size(KILO))
           TourStop.RECORD -> MovingKilo(ActivityType.RUN, Modifier.size(KILO))
-          TourStop.HISTORY -> Kilo(KiloPose.CHEERING, Modifier.size(KILO))
+          TourStop.PROGRESS -> Kilo(KiloPose.CHEERING, Modifier.size(KILO))
         }
       }
     ) { (card, kilo), limits ->

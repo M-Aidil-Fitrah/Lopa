@@ -9,7 +9,7 @@ enum class TourStop(@param:StringRes val title: Int, @param:StringRes val text: 
   ACTIVITY(R.string.tour_activity, R.string.tour_activity_text),
   WEEK(R.string.tour_week, R.string.tour_week_text),
   RECORD(R.string.tour_record, R.string.tour_record_text),
-  HISTORY(R.string.tour_history, R.string.tour_history_text);
+  PROGRESS(R.string.tour_progress, R.string.tour_progress_text);
 
   fun next(): TourStop? = entries.getOrNull(ordinal + 1)
 }

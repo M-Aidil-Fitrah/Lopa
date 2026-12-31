@@ -31,7 +31,7 @@ class TourTest {
   fun everyStopLeadsToTheNextAndTheLastEnds() {
     assertEquals(TourStop.WEEK, TourStop.ACTIVITY.next())
     assertEquals(TourStop.RECORD, TourStop.WEEK.next())
-    assertEquals(TourStop.HISTORY, TourStop.RECORD.next())
-    assertNull(TourStop.HISTORY.next())
+    assertEquals(TourStop.PROGRESS, TourStop.RECORD.next())
+    assertNull(TourStop.PROGRESS.next())
   }
 }
