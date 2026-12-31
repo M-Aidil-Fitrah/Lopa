@@ -2,4 +2,6 @@
 <resources>
     <color name="ground">#1E1C20</color>
     <color name="sky">#8CCBEB</color>
+    <color name="run">#FF7A1F</color>
+    <color name="notice_lane">#336B626E</color>
 </resources>

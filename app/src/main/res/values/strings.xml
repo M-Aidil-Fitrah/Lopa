@@ -682,4 +682,8 @@
     <string name="lock_screen_live">Angka besar tampil paling atas</string>
     <string name="lock_screen_plain">Tampil sebagai notifikasi biasa</string>
     <string name="lock_screen_off">Notifikasi Lopa sedang mati</string>
+
+    <string name="recording_walk_numbers">%1$s km, %2$s, %3$s langkah</string>
+    <string name="gps_metres">GPS %1$d m</string>
+    <string name="time_unit">waktu</string>
 </resources>
