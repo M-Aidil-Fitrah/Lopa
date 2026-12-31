@@ -17,8 +17,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Runs one recording at a time: feeds GPS points and steps to the tracker, shows progress every
- * second and saves it every five. [scope] must run on a single thread.
+ * Runs one recording at a time: feeds GPS points and steps to the tracker, shows progress at once
+ * and saves it every five seconds. [scope] must run on a single thread.
  */
 class Recorder(
   private val store: RecordingStore,
@@ -56,7 +56,12 @@ class Recorder(
       run.job =
         scope.launch {
           launch { collectPoints(run) }
-          launch { steps.collect(run.tracker::onStep) }
+          launch {
+            steps.collect {
+              run.tracker.onStep(it)
+              publish(run)
+            }
+          }
           launch { motion.collect(run.tracker::onMotion) }
           keepTime(run)
         }
@@ -112,6 +117,7 @@ class Recorder(
         val belongs = run.tracker.onPoint(p)
         if (belongs) run.unsaved += p.toEntity(run)
         session.moveTo(p, addToSegment = if (belongs) run.segment else null)
+        publish(run)
       }
   }
 

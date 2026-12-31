@@ -10,6 +10,7 @@ import com.lopa.app.data.Split
 import com.lopa.app.data.inMemoryDatabase
 import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -147,6 +148,25 @@ class RecorderTest {
     assertEquals(GpsSignal.GOOD, session.state.value.signal)
   }
 
+  /** Two steps come every second, right on the second, and half a second later nothing is due. */
+  @Test
+  fun stepsAndDistanceShowAsSoonAsTheyAreKnown() = recorderTest {
+    gps = {
+      flow {
+        delay(300)
+        emit(point(northM = 0.0, second = 0))
+        delay(1_000)
+        emit(point(northM = 9.0, second = 1))
+        awaitCancellation()
+      }
+    }
+    recorder.start(ActivityType.RUN)
+    seconds(1)
+    assertEquals(2, session.state.value.steps)
+    advance(300)
+    assertEquals(9.0, session.state.value.distanceM, 0.1)
+  }
+
   @Test
   fun lostSignalIsShownWhileRecordingGoesOn() = recorderTest {
     gps = { flow { emit(pointNow()) } }
@@ -244,7 +264,7 @@ class RecorderTest {
     store.save(id, emptyList(), Checkpoint(1_400.0, 480_000, 0, 0, steps = 900, splits = before))
 
     recorder.start(ActivityType.RUN, resumeId = id)
-    seconds(2) // the screen shows a step one second after it is counted
+    seconds(1)
     assertEquals(before, session.state.value.splits)
     assertEquals(902, session.state.value.steps)
   }
@@ -301,8 +321,10 @@ class RecorderTest {
 
     fun launch(block: suspend () -> Unit) = test.launch { block() }
 
-    fun seconds(count: Int) {
-      test.advanceTimeBy(count * 1000L)
+    fun seconds(count: Int) = advance(count * 1000L)
+
+    fun advance(ms: Long) {
+      test.advanceTimeBy(ms)
       test.runCurrent()
     }
 
