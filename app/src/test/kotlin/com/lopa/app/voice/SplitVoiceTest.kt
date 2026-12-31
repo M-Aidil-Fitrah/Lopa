@@ -3,6 +3,8 @@ package com.lopa.app.voice
 import com.lopa.app.data.Split
 import com.lopa.app.record.RunState
 import com.lopa.app.record.RunStatus
+import com.lopa.app.training.cues
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -53,26 +55,29 @@ class SplitVoiceTest {
   @Test
   fun speaksOncePerKilometre() = runBlocking {
     val states = flowOf(IDLE, recording(0), recording(0), recording(1), recording(1), recording(2))
-    assertEquals(listOf(1, 2), states.finishedKilometres().toList().map { it.km })
+    assertEquals(listOf(1, 2), spoken(states))
   }
 
   @Test
   fun restoredKilometresAreNotRepeated() = runBlocking {
     val states = flowOf(IDLE, recording(4), recording(4), recording(5))
-    assertEquals(listOf(5), states.finishedKilometres().toList().map { it.km })
+    assertEquals(listOf(5), spoken(states))
   }
 
   @Test
   fun afterALongGapOnlyTheLastKilometreIsSpoken() = runBlocking {
     val states = flowOf(IDLE, recording(1), recording(4))
-    assertEquals(listOf(4), states.finishedKilometres().toList().map { it.km })
+    assertEquals(listOf(4), spoken(states))
   }
 
   @Test
   fun nextRecordingStartsFromTheFirstKilometre() = runBlocking {
     val states = flowOf(IDLE, recording(0), recording(1), IDLE, recording(0), recording(1))
-    assertEquals(listOf(1, 1), states.finishedKilometres().toList().map { it.km })
+    assertEquals(listOf(1, 1), spoken(states))
   }
+
+  private suspend fun spoken(states: Flow<RunState>) =
+    states.cues().toList().map { cue -> (1..9).first { "Kilometer ${spell(it)}," in cue.sentence } }
 
   private fun recording(splits: Int) =
     RunState(status = RunStatus.RECORDING, splits = List(splits) { Split(it + 1, 300_000) })

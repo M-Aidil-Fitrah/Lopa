@@ -291,4 +291,13 @@
     <string name="purpose">Tujuan</string>
     <string name="purpose_none">Belum dipilih</string>
     <string name="on_opening">Saat Lopa dibuka</string>
+
+    <!-- Training -->
+    <string name="mark_lap">Tandai putaran</string>
+    <string name="next_part">Bagian berikutnya</string>
+    <string name="time_left">%1$s lagi</string>
+    <string name="warm_up">Pemanasan</string>
+    <string name="rest">Istirahat</string>
+    <string name="cool_down">Pendinginan</string>
+    <string name="repeat_of">Ulangan %1$d dari %2$d</string>
 </resources>

@@ -2,8 +2,14 @@ package com.lopa.app.record
 
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Checkpoint
+import com.lopa.app.data.Lap
+import com.lopa.app.data.LapKind
 import com.lopa.app.data.Split
 import com.lopa.app.format.paceSecPerKm
+import com.lopa.app.training.CurrentLap
+import com.lopa.app.training.LapTracker
+import com.lopa.app.training.Workout
+import com.lopa.app.training.parts
 
 enum class RunStatus {
   IDLE,
@@ -35,17 +41,27 @@ data class RunState(
   val splits: List<Split> = emptyList(),
   val kilometre: CurrentKilometre = CurrentKilometre(),
   val distanceFromSteps: Boolean = false,
+  /** What was planned, or null for a plain run or walk. */
+  val workout: Workout? = null,
+  /** Finished laps, and the one that goes on. */
+  val laps: List<Lap> = emptyList(),
+  val lap: CurrentLap = CurrentLap(),
 )
 
 /**
  * Counts time, distance, steps and splits for one recording. All times are milliseconds since boot,
  * which keep running evenly when the clock of the phone changes.
  */
-class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = null) {
+class RunTracker(
+  private val activity: ActivityType,
+  resumeFrom: Checkpoint? = null,
+  private val workout: Workout? = null,
+) {
   private val filter = PointFilter()
   private val movement = MovementDetector()
   private val stride = Stride(activity)
   private val splits = SplitTracker(resumeFrom?.splits.orEmpty())
+  private val laps = LapTracker(workout.parts, resumeFrom?.laps.orEmpty())
   private var distanceM = resumeFrom?.distanceM ?: 0.0
   private var pointCount = resumeFrom?.pointCount ?: 0
   private var longestGapMs = resumeFrom?.longestGapMs ?: 0
@@ -78,11 +94,21 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
   /** Pauses when the runner has stood still for a while. Returns whether it just did. */
   fun pauseIfStill(nowMs: Long): Boolean {
     if (status != RunStatus.RECORDING) return false
+    if (laps.current(distanceM, movingAt(nowMs)).part?.kind == LapKind.REST) {
+      // Standing still is what a rest is for, and does not count against the runner after it.
+      movement.reset(nowMs)
+      return false
+    }
     val stoppedMs = movement.stillSince(nowMs) ?: return false
     endSegment(nowMs, maxOf(stoppedMs, movingSinceMs))
     status = RunStatus.AUTO_PAUSED
     movement.reset(nowMs)
     return true
+  }
+
+  /** Ends the lap here. */
+  fun markLap(nowMs: Long) {
+    if (status == RunStatus.RECORDING) laps.mark(distanceM, movingAt(nowMs))
   }
 
   /** Returns whether the point belongs to the recording. */
@@ -137,6 +163,7 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
 
   fun state(nowMs: Long): RunState {
     val movingMs = movingAt(nowMs)
+    laps.tick(distanceM, movingMs)
     val signal = signalAt(nowMs)
     return RunState(
       status = status,
@@ -153,11 +180,22 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
       splits = splits.splits,
       kilometre = splits.current(distanceM, movingMs),
       distanceFromSteps = signal != GpsSignal.GOOD && filter.isBridging,
+      workout = workout,
+      laps = laps.laps,
+      lap = laps.current(distanceM, movingMs),
     )
   }
 
   fun checkpoint(nowMs: Long) =
-    Checkpoint(distanceM, movingAt(nowMs), pointCount, longestGapAt(nowMs), steps, splits.splits)
+    Checkpoint(
+      distanceM,
+      movingAt(nowMs),
+      pointCount,
+      longestGapAt(nowMs),
+      steps,
+      splits.splits,
+      laps.laps,
+    )
 
   fun movingAt(nowMs: Long): Long =
     if (status == RunStatus.RECORDING) movingBeforeMs + nowMs - movingSinceMs else movingBeforeMs
@@ -193,6 +231,7 @@ class RunTracker(private val activity: ActivityType, resumeFrom: Checkpoint? = n
     // Steps may be reported a few seconds late.
     lastAddedMs = maxOf(lastAddedMs, atMs)
     splits.update(distanceM, movingAt(lastAddedMs))
+    laps.update(distanceM, movingAt(lastAddedMs))
   }
 
   /**

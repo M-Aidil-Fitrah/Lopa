@@ -12,9 +12,12 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.lopa.app.LopaApp
 import com.lopa.app.data.ActivityType
+import com.lopa.app.training.Buzzer
+import com.lopa.app.training.Workout
+import com.lopa.app.training.cues
+import com.lopa.app.training.toJson
+import com.lopa.app.training.workoutOf
 import com.lopa.app.voice.Speaker
-import com.lopa.app.voice.finishedKilometres
-import com.lopa.app.voice.splitSentence
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,6 +47,7 @@ class RecordingService : Service() {
     )
   }
   private val speaker = lazy { Speaker(this) }
+  private val buzzer by lazy { Buzzer(this) }
   private val wakeLock by lazy {
     getSystemService(PowerManager::class.java)
       .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lopa:recording")
@@ -64,14 +68,17 @@ class RecordingService : Service() {
       session.state
         .filter { it.status != RunStatus.IDLE }
         .distinctUntilChanged { shown, next ->
-          shown.status == next.status && next.movingMs - shown.movingMs < NOTIFY_EVERY_MS
+          shown.status == next.status &&
+            shown.laps.size == next.laps.size &&
+            next.movingMs - shown.movingMs < NOTIFY_EVERY_MS
         }
         .collect { notification.show(it) }
     }
     scope.launch {
       val voice = (application as LopaApp).settings.voice
-      session.state.finishedKilometres().collect { split ->
-        if (voice.on.value) speaker.value.say(splitSentence(split))
+      session.state.cues().collect { cue ->
+        cue.buzz?.let(buzzer::buzz)
+        if (voice.on.value) speaker.value.say(cue.sentence)
       }
     }
   }
@@ -82,6 +89,7 @@ class RecordingService : Service() {
       ACTION_PAUSE -> perform(startId) { recorder.pause() }
       ACTION_RESUME -> perform(startId) { recorder.resume() }
       ACTION_FINISH -> perform(startId) { recorder.finish() }
+      ACTION_LAP -> perform(startId) { recorder.markLap() }
       else -> stopSelf(startId)
     }
     return START_NOT_STICKY
@@ -110,7 +118,8 @@ class RecordingService : Service() {
       stopSelf(startId)
       return
     }
-    perform(startId) { recorder.start(activity, intent.getStringExtra(EXTRA_RESUME_ID)) }
+    val workout = workoutOf(intent.getStringExtra(EXTRA_WORKOUT))
+    perform(startId) { recorder.start(activity, intent.getStringExtra(EXTRA_RESUME_ID), workout) }
   }
 
   private fun perform(startId: Int, command: suspend () -> Unit) {
@@ -129,24 +138,35 @@ class RecordingService : Service() {
   companion object {
     const val ACTION_PAUSE = "com.lopa.app.PAUSE"
     const val ACTION_RESUME = "com.lopa.app.RESUME"
+    const val ACTION_LAP = "com.lopa.app.LAP"
     private const val ACTION_START = "com.lopa.app.START"
     private const val ACTION_FINISH = "com.lopa.app.FINISH"
     private const val EXTRA_ACTIVITY = "activity"
     private const val EXTRA_RESUME_ID = "resumeId"
+    private const val EXTRA_WORKOUT = "workout"
     private const val NOTIFY_EVERY_MS = 5_000
 
     /** Call only while the app is on screen: Android refuses location services from the background. */
-    fun start(context: Context, activity: ActivityType, resumeId: String? = null) {
+    fun start(
+      context: Context,
+      activity: ActivityType,
+      resumeId: String? = null,
+      workout: Workout? = null,
+    ) {
       val intent =
         intent(context, ACTION_START)
           .putExtra(EXTRA_ACTIVITY, activity.name)
           .putExtra(EXTRA_RESUME_ID, resumeId)
+          .putExtra(EXTRA_WORKOUT, workout?.toJson())
       ContextCompat.startForegroundService(context, intent)
     }
 
     fun pause(context: Context) = send(context, ACTION_PAUSE)
 
     fun resume(context: Context) = send(context, ACTION_RESUME)
+
+    /** Ends the lap, or the part of the intervals that goes on. */
+    fun markLap(context: Context) = send(context, ACTION_LAP)
 
     fun finish(context: Context) = send(context, ACTION_FINISH)
 

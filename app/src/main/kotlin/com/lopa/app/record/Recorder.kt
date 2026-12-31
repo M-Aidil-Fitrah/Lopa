@@ -6,6 +6,9 @@ import com.lopa.app.data.ActivityType
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.checkpoint
+import com.lopa.app.training.Workout
+import com.lopa.app.training.toJson
+import com.lopa.app.training.workoutOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,12 +43,17 @@ class Recorder(
   private var active: Active? = null
 
   /** Starts a recording, or continues [resumeId]. Returns false if there was nothing to start. */
-  suspend fun start(activity: ActivityType, resumeId: String? = null): Boolean =
+  suspend fun start(
+    activity: ActivityType,
+    resumeId: String? = null,
+    workout: Workout? = null,
+  ): Boolean =
     lock.withLock {
       if (active != null) return false
       val run =
         if (resumeId == null) {
-          Active(store.begin(activity, wallMs()), RunTracker(activity), segment = 0)
+          val id = store.begin(activity, wallMs(), workout?.toJson())
+          Active(id, RunTracker(activity, workout = workout), segment = 0)
         } else {
           continued(resumeId) ?: return false
         }
@@ -87,6 +95,16 @@ class Recorder(
     }
   }
 
+  /** Ends the lap, and saves it at once. */
+  suspend fun markLap() {
+    lock.withLock {
+      val run = active ?: return
+      run.tracker.markLap(elapsedMs())
+      publish(run)
+      trySave(run)
+    }
+  }
+
   suspend fun finish() {
     lock.withLock {
       val run = active ?: return
@@ -102,9 +120,10 @@ class Recorder(
 
   private suspend fun continued(id: String): Active? {
     val recording = store.unfinished()?.takeIf { it.id == id } ?: return null
-    val checkpoint = recording.checkpoint(store.splits(id))
+    val checkpoint = recording.checkpoint(store.splits(id), store.laps(id))
     val segment = (store.lastSegment(id) ?: -1) + 1
-    return Active(id, RunTracker(recording.activity, checkpoint), segment)
+    val tracker = RunTracker(recording.activity, checkpoint, workoutOf(recording.workout))
+    return Active(id, tracker, segment)
   }
 
   private suspend fun collectPoints(run: Active) {

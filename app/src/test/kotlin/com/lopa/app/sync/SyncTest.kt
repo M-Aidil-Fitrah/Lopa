@@ -3,10 +3,15 @@ package com.lopa.app.sync
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.Feel
+import com.lopa.app.data.Lap
+import com.lopa.app.data.LapKind
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.Split
 import com.lopa.app.data.inMemoryDatabase
+import com.lopa.app.training.Intervals
+import com.lopa.app.training.toJson
+import com.lopa.app.training.workoutOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -37,6 +42,21 @@ class SyncTest {
     assertEquals(listOf(id), server.sent.map { it.id })
     assertEquals(2, server.sent.single().points.size)
     assertEquals(listOf(1), server.sent.single().splits.map { it.km })
+  }
+
+  @Test
+  fun aWorkoutAndItsLapsComeBackFromTheServer() = runBlocking {
+    val laps = listOf(Lap(LapKind.WARM_UP, 1_000.0, 330_000), Lap(LapKind.REPEAT, 400.0, 116_000))
+    val id = store.begin(ActivityType.RUN, startedAtMs = 5, workout = Intervals().toJson())
+    store.finish(id, 500_000, Checkpoint(1_400.0, 446_000, 0, 0, laps = laps))
+    sync.sendAll(server)
+
+    val other = inMemoryDatabase()
+    Sync(other.recordings(), other.items()).restore(server)
+    val there = RecordingStore(other.recordings())
+    assertEquals(Intervals(), workoutOf(there.recording(id).first()!!.workout))
+    assertEquals(laps, there.laps(id))
+    other.close()
   }
 
   @Test

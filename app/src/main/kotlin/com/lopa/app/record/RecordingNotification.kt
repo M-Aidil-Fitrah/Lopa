@@ -11,9 +11,11 @@ import androidx.core.app.NotificationCompat
 import com.lopa.app.MainActivity
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
+import com.lopa.app.data.LapKind
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
+import com.lopa.app.training.Intervals
 import com.lopa.app.ui.theme.color
 
 /** The ongoing notification, which also shows the run on the lock screen. */
@@ -47,13 +49,18 @@ class RecordingNotification(private val context: Context) {
       )
     val action = if (paused) RecordingService.ACTION_RESUME else RecordingService.ACTION_PAUSE
     val label = context.getString(if (paused) R.string.resume else R.string.pause)
+    val part = partOf(state).takeIf { !paused }
+    val lap = if (state.lap.part == null) R.string.mark_lap else R.string.next_part
     return NotificationCompat.Builder(context, CHANNEL)
       .setSmallIcon(R.drawable.ic_recording)
       .setColor(state.activity.color.toArgb())
-      .setContentTitle(context.getString(title))
+      .setContentTitle(part ?: context.getString(title))
       .setContentText(numbers)
       .setContentIntent(openApp())
       .addAction(0, label, command(action))
+      .apply {
+        if (!paused) addAction(0, context.getString(lap), command(RecordingService.ACTION_LAP))
+      }
       .setOngoing(true)
       .setOnlyAlertOnce(true)
       .setShowWhen(false)
@@ -61,6 +68,25 @@ class RecordingNotification(private val context: Context) {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
       .build()
+  }
+
+  /** "Ulangan 3 dari 6, 180 m lagi" */
+  private fun partOf(state: RunState): String? {
+    val part = state.lap.part ?: return null
+    val left =
+      state.lap.leftM?.let { context.getString(R.string.metres_left, it.toInt()) }
+        ?: context.getString(R.string.time_left, formatDuration(state.lap.leftMs ?: 0))
+    val name =
+      when (part.kind) {
+        LapKind.WARM_UP -> context.getString(R.string.warm_up)
+        LapKind.REST -> context.getString(R.string.rest)
+        LapKind.COOL_DOWN -> context.getString(R.string.cool_down)
+        else -> {
+          val repeats = (state.workout as? Intervals)?.repeats ?: part.repeat
+          context.getString(R.string.repeat_of, part.repeat, repeats)
+        }
+      }
+    return "$name, $left"
   }
 
   private fun openApp(): PendingIntent =

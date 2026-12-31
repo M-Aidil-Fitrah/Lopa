@@ -13,7 +13,7 @@ class Sync(private val dao: RecordingDao, private val items: ItemDao) {
     var refused = 0
     for (recording in dao.unsent()) {
       val id = recording.id
-      when (server.send(recording.toWire(dao.points(id), dao.splits(id)))) {
+      when (server.send(recording.toWire(dao.points(id), dao.splits(id), dao.laps(id)))) {
         // Marks the version that was sent, so a change made meanwhile still waits its turn.
         Sent.SAVED -> dao.markSent(id, recording.updatedAtMs)
         Sent.OLDER_THAN_SERVER -> server.recording(id)?.let { take(it) }
@@ -93,5 +93,10 @@ class Sync(private val dao: RecordingDao, private val items: ItemDao) {
   private suspend fun take(item: WireItem) = items.replaceOlder(item.toEntity())
 
   private suspend fun take(recording: WireRecording) =
-    dao.replaceOlder(recording.toEntity(), recording.pointEntities(), recording.splitEntities())
+    dao.replaceOlder(
+      recording.toEntity(),
+      recording.pointEntities(),
+      recording.splitEntities(),
+      recording.lapEntities(),
+    )
 }

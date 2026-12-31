@@ -17,11 +17,17 @@ import kotlinx.coroutines.flow.Flow
       RecordingEntity::class,
       PointEntity::class,
       SplitEntity::class,
+      LapEntity::class,
       EffortEntity::class,
       ItemEntity::class,
     ],
-  version = 3,
-  autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+  version = 4,
+  autoMigrations =
+    [
+      AutoMigration(from = 1, to = 2),
+      AutoMigration(from = 2, to = 3),
+      AutoMigration(from = 3, to = 4),
+    ],
 )
 abstract class LopaDatabase : RoomDatabase() {
   abstract fun recordings(): RecordingDao
@@ -40,6 +46,9 @@ interface RecordingDao {
   /** A finished kilometre never changes, so splits that are already saved stay as they are. */
   @Insert(onConflict = OnConflictStrategy.IGNORE)
   suspend fun insertSplits(splits: List<SplitEntity>)
+
+  /** Neither does a finished lap. */
+  @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertLaps(laps: List<LapEntity>)
 
   @Query(
     """
@@ -66,6 +75,7 @@ interface RecordingDao {
   suspend fun save(id: String, points: List<PointEntity>, totals: Checkpoint, now: Long) {
     insertPoints(points)
     insertSplits(totals.splits.map { SplitEntity(id, it.km, it.movingMs) })
+    insertLaps(totals.laps.mapIndexed { i, it -> LapEntity(id, i + 1, it.kind, it.distanceM, it.movingMs) })
     updateTotals(
       id,
       totals.distanceM,
@@ -102,6 +112,9 @@ interface RecordingDao {
   @Query("SELECT * FROM split WHERE recordingId = :id ORDER BY km")
   suspend fun splits(id: String): List<SplitEntity>
 
+  @Query("SELECT * FROM lap WHERE recordingId = :id ORDER BY number")
+  suspend fun laps(id: String): List<LapEntity>
+
   @Query("SELECT segment, lat, lon FROM point WHERE recordingId = :id ORDER BY id")
   suspend fun route(id: String): List<RoutePoint>
 
@@ -123,6 +136,7 @@ interface RecordingDao {
   suspend fun delete(id: String, now: Long) {
     deletePoints(id)
     deleteSplits(id)
+    deleteLaps(id)
     deleteEfforts(id)
     markDeleted(id, now)
   }
@@ -131,10 +145,12 @@ interface RecordingDao {
 
   @Query("DELETE FROM split WHERE recordingId = :id") suspend fun deleteSplits(id: String)
 
+  @Query("DELETE FROM lap WHERE recordingId = :id") suspend fun deleteLaps(id: String)
+
   @Query("DELETE FROM effort WHERE recordingId = :id") suspend fun deleteEfforts(id: String)
 
   @Query(
-    "UPDATE recording SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL WHERE id = :id"
+    "UPDATE recording SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL, workout = NULL WHERE id = :id"
   )
   suspend fun markDeleted(id: String, now: Long)
 
@@ -169,6 +185,7 @@ interface RecordingDao {
     recording: RecordingEntity,
     points: List<PointEntity>,
     splits: List<SplitEntity>,
+    laps: List<LapEntity> = emptyList(),
   ) {
     val here = withDeleted(recording.id)
     if (here != null && here.updatedAtMs >= recording.updatedAtMs) return
@@ -176,6 +193,7 @@ interface RecordingDao {
     insert(recording)
     insertPoints(points)
     insertSplits(splits)
+    insertLaps(laps)
   }
 
   @Query("DELETE FROM recording WHERE id = :id") suspend fun deleteForever(id: String)

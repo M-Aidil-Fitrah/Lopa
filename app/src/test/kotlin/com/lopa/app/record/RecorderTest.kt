@@ -3,12 +3,16 @@ package com.lopa.app.record
 import android.database.SQLException
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Checkpoint
+import com.lopa.app.data.LapKind
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingDao
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.Split
 import com.lopa.app.data.inMemoryDatabase
 import com.lopa.app.route.RoutePoint
+import com.lopa.app.training.Intervals
+import com.lopa.app.training.parts
+import com.lopa.app.training.workoutOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -269,10 +273,76 @@ class RecorderTest {
     assertEquals(902, session.state.value.steps)
   }
 
+  /** Three metres a second: 30 m of warm-up, then repeats of 60 m with 10 seconds of rest. */
+  private val short = Intervals(30, 3, 60, 333, 10, 0)
+
+  @Test
+  fun aWholeSessionOfIntervalsRunsByItself() = recorderTest {
+    recorder.start(ActivityType.RUN, workout = short)
+    seconds(16)
+    assertEquals(LapKind.REPEAT, session.state.value.lap.part?.kind)
+    seconds(100)
+    recorder.finish()
+
+    val run = store.finished().first().single()
+    assertEquals(short, workoutOf(run.workout))
+    val laps = store.laps(run.id)
+    assertEquals(short.parts.map { it.kind }, laps.map { it.kind })
+    laps.filter { it.kind == LapKind.REPEAT }.forEach {
+      assertEquals(60.0, it.distanceM, 0.001)
+      assertEquals(20_000.0, it.movingMs.toDouble(), 1_000.0)
+    }
+    laps.filter { it.kind == LapKind.REST }.forEach { assertEquals(10_000, it.movingMs) }
+  }
+
+  /** The app is killed in the second repeat, and only what was saved comes back. */
+  @Test
+  fun aKilledSessionGoesOnInTheSameRepeat() = recorderTest {
+    recorder.start(ActivityType.RUN, workout = short)
+    seconds(52)
+    val before = session.state.value
+    assertEquals(2, before.lap.part?.repeat)
+
+    val restarted = secondRecorder()
+    assertTrue(restarted.start(ActivityType.RUN, resumeId = store.unfinished()!!.id))
+    seconds(1)
+    val after = session.state.value
+    assertEquals(short, after.workout)
+    assertEquals(before.laps, after.laps)
+    assertEquals(2, after.lap.part?.repeat)
+    assertTrue("${after.lap}", after.lap.meters in 1.0..60.0)
+  }
+
+  @Test
+  fun standingStillDuringARestDoesNotPause() = recorderTest {
+    gps = { runThenStand(runSeconds = 21) }
+    recorder.start(ActivityType.RUN, workout = Intervals(0, 2, 60, 333, 20, 0))
+    seconds(35)
+    assertEquals(LapKind.REST, session.state.value.lap.part?.kind)
+    assertEquals(RunStatus.RECORDING, session.state.value.status)
+    assertEquals(35_000, session.state.value.movingMs)
+    seconds(12)
+    assertEquals(2, session.state.value.lap.part?.repeat)
+    assertEquals(RunStatus.RECORDING, session.state.value.status)
+  }
+
+  @Test
+  fun aMarkedLapIsSavedAtOnce() = recorderTest {
+    recorder.start(ActivityType.RUN)
+    seconds(11)
+    recorder.markLap()
+    val lap = store.laps(store.unfinished()!!.id).single()
+    assertEquals(LapKind.MARKED, lap.kind)
+    assertEquals(11_000, lap.movingMs)
+    assertEquals(33.0, lap.distanceM, 3.5)
+    assertEquals(0.0, session.state.value.lap.meters, 0.001)
+  }
+
   @Test
   fun commandsWithoutARecordingDoNothing() = recorderTest {
     recorder.pause()
     recorder.resume()
+    recorder.markLap()
     recorder.finish()
     assertEquals(RunState(), session.state.value)
   }
@@ -305,7 +375,10 @@ class RecorderTest {
     val session = RecordingSession()
     var gps: () -> Flow<GpsPoint> = ::steadyRun
     var autoPause = true
-    val recorder =
+    val recorder = secondRecorder()
+
+    /** What a restarted app would use. */
+    fun secondRecorder() =
       Recorder(
         store = store,
         session = session,

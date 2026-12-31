@@ -46,6 +46,8 @@ data class RecordingEntity(
   val feel: Feel? = null,
   /** Which version of the calculation found the best efforts. This stays on the phone. */
   @ColumnInfo(defaultValue = "0") val effortsVersion: Int = 0,
+  /** What was planned, as JSON. Null for a plain run or walk. */
+  val workout: String? = null,
 )
 
 /** A raw GPS point. [segment] goes up after every pause, so routes do not join across it. */
@@ -91,6 +93,37 @@ data class PointEntity(
 )
 data class SplitEntity(val recordingId: String, val km: Int, val movingMs: Long)
 
+/** Why a lap ended where it did: planned as a part of intervals, or marked by the runner. */
+enum class LapKind {
+  WARM_UP,
+  REPEAT,
+  REST,
+  COOL_DOWN,
+  MARKED,
+}
+
+/** A finished lap. Laps follow each other without a gap, from the start of the recording. */
+@Entity(
+  tableName = "lap",
+  primaryKeys = ["recordingId", "number"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = RecordingEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["recordingId"],
+        onDelete = ForeignKey.CASCADE,
+      )
+    ],
+)
+data class LapEntity(
+  val recordingId: String,
+  val number: Int,
+  val kind: LapKind,
+  val distanceM: Double,
+  val movingMs: Long,
+)
+
 /** The shortest moving time over one distance, anywhere in a recording. */
 @Entity(
   tableName = "effort",
@@ -115,11 +148,17 @@ data class Checkpoint(
   val longestGapMs: Long,
   val steps: Int = 0,
   val splits: List<Split> = emptyList(),
+  val laps: List<Lap> = emptyList(),
 )
 
 /** Moving time spent on one full kilometre. */
 data class Split(val km: Int, val movingMs: Long)
 
+/** One lap with its own distance and moving time. */
+data class Lap(val kind: LapKind, val distanceM: Double, val movingMs: Long)
+
 /** The totals to continue or finish an interrupted recording with. */
-fun RecordingEntity.checkpoint(splits: List<Split> = emptyList()) =
-  Checkpoint(distanceM, movingMs, pointCount, longestGapMs, steps, splits)
+fun RecordingEntity.checkpoint(
+  splits: List<Split> = emptyList(),
+  laps: List<Lap> = emptyList(),
+) = Checkpoint(distanceM, movingMs, pointCount, longestGapMs, steps, splits, laps)

@@ -13,10 +13,17 @@ class RecordingStore(
   private val now: () -> Long = System::currentTimeMillis,
   private val onChange: () -> Unit = {},
 ) {
-  suspend fun begin(activity: ActivityType, startedAtMs: Long): String {
+  /** [workout] is JSON, or null for a plain run or walk. */
+  suspend fun begin(activity: ActivityType, startedAtMs: Long, workout: String? = null): String {
     val id = UUID.randomUUID().toString()
     dao.insert(
-      RecordingEntity(id = id, activity = activity, startedAtMs = startedAtMs, updatedAtMs = now())
+      RecordingEntity(
+        id = id,
+        activity = activity,
+        startedAtMs = startedAtMs,
+        updatedAtMs = now(),
+        workout = workout,
+      )
     )
     return id
   }
@@ -40,6 +47,9 @@ class RecordingStore(
   suspend fun lastSegment(id: String): Int? = dao.lastSegment(id)
 
   suspend fun splits(id: String): List<Split> = dao.splits(id).map { Split(it.km, it.movingMs) }
+
+  suspend fun laps(id: String): List<Lap> =
+    dao.laps(id).map { Lap(it.kind, it.distanceM, it.movingMs) }
 
   /** The way as recorded, oldest spot first. */
   suspend fun route(id: String): List<RoutePoint> = dao.route(id)

@@ -84,6 +84,32 @@ class MigrationTest {
     db.close()
   }
 
+  /** Laps and workouts are new in version four, and old recordings have neither. */
+  @Test
+  fun recordingsFromVersionThreeCanStillBeContinued() = runBlocking {
+    val file = File(folder.root, "lopa.db")
+    val old = BundledSQLiteDriver().open(file.path)
+    createStatements(version = 3).forEach { old.execSQL(it) }
+    old.execSQL(
+      "INSERT INTO recording VALUES ('old', 'RUN', 1000, NULL, 1200.0, 400000, 0, 900, 1100, 2000, NULL, NULL, NULL, NULL, 0)"
+    )
+    old.execSQL("INSERT INTO split VALUES ('old', 1, 340000)")
+    old.execSQL("INSERT INTO item VALUES ('week-goal', 'week', '{}', 5, NULL)")
+    old.execSQL("PRAGMA user_version = 3")
+    old.close()
+
+    val db = open(file)
+    val store = RecordingStore(db.recordings())
+    val run = store.unfinished()!!
+    assertNull(run.workout)
+    assertEquals(emptyList<Lap>(), store.laps("old"))
+    val lap = Lap(LapKind.MARKED, 1_250.0, 420_000)
+    store.save("old", emptyList(), run.checkpoint(store.splits("old"), listOf(lap)))
+    assertEquals(listOf(lap), store.laps("old"))
+    assertEquals(1, db.items().all().size)
+    db.close()
+  }
+
   private fun open(file: File): LopaDatabase {
     val context =
       object : ContextWrapper(null) {
