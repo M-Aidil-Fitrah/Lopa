@@ -26,6 +26,7 @@ import com.lopa.app.ui.route.RegularRouteRoute
 import com.lopa.app.ui.route.RoutesRoute
 import com.lopa.app.ui.settings.SettingsRoute
 import com.lopa.app.ui.settings.SyncRoute
+import com.lopa.app.ui.shoes.ShoeRoute
 import com.lopa.app.ui.training.DayGoalRoute
 import com.lopa.app.ui.training.PlanRoute
 
@@ -137,10 +138,12 @@ fun MainNavigation() {
         entry<Preferences> { key ->
           SettingsRoute(
             onPurpose = { screens.open(key, ChoosePurpose) },
+            onShoe = { screens.open(key, ShoeDetail(it)) },
             onSync = { screens.open(key, SyncPreferences) },
             onBack = { screens.close(key) },
           )
         }
+        entry<ShoeDetail> { key -> ShoeRoute(key.id, onClose = { screens.close(key) }) }
         entry<SyncPreferences> { key -> SyncRoute(onBack = { screens.close(key) }) }
       },
   )

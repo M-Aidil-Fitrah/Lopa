@@ -20,8 +20,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.R
@@ -52,18 +55,30 @@ import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
 import com.lopa.app.format.nameToSave
 import com.lopa.app.format.paceSecPerKm
+import com.lopa.app.photo.Photo
 import com.lopa.app.progress.HeldRecord
 import com.lopa.app.progress.recordsOf
+import com.lopa.app.shoes.usualShoe
 import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.parts.BigButton
+import com.lopa.app.ui.parts.Labelled
 import com.lopa.app.ui.parts.ScreenTitle
+import com.lopa.app.ui.photo.PhotosOf
+import com.lopa.app.ui.photo.rememberPhotoPicker
 import com.lopa.app.ui.progress.nameOf
+import com.lopa.app.ui.shoes.ExtrasCard
+import com.lopa.app.ui.shoes.PickShoe
+import com.lopa.app.ui.shoes.WornShoe
+import com.lopa.app.ui.shoes.previewShoes
+import com.lopa.app.ui.shoes.rememberShoes
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.theme.color
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 
 /** Opens after finishing. The recording is already saved, so leaving this screen loses nothing. */
@@ -72,14 +87,34 @@ fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
   val app = LocalContext.current.applicationContext as LopaApp
   val scope = rememberCoroutineScope()
   val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
+  val photos by remember(id) { app.photos.of(id) }.collectAsStateWithLifecycle(emptyList())
+  val shoes = rememberShoes().orEmpty()
+  var guessed by rememberSaveable { mutableStateOf(false) }
   WithRecording(id, onGone) { recording ->
+    // Noted at once, so closing this screen does not lose the distance of the shoes.
+    LaunchedEffect(id) {
+      if (guessed) return@LaunchedEffect
+      guessed = true
+      if (recording.shoeId == null) {
+        usualShoe(recording, app.store.finished().first(), app.shoes.all.first())
+          ?.let { app.store.wear(id, it.id) }
+      }
+    }
     SaveScreen(
       recording,
       recordsOf(efforts, id).firstOrNull(),
+      photos,
+      shoes,
+      onAddPhoto = rememberPhotoPicker(id),
+      onDeletePhoto = { app.scope.launch { app.photos.delete(it.id) } },
+      onShoe = { scope.launch { app.store.wear(id, it) } },
       onClose = onSaved,
-      onSave = { name, feel ->
+      onSave = { name, feel, hidesStart ->
         scope.launch {
-          app.store.edit(id, recording.edits().copy(name = name, feel = feel))
+          app.store.edit(
+            id,
+            recording.edits().copy(name = name, feel = feel, hidesStart = hidesStart),
+          )
           onSaved()
         }
       },
@@ -92,18 +127,37 @@ fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
 private fun SaveScreen(
   recording: RecordingEntity,
   record: HeldRecord? = null,
+  photos: List<Photo> = emptyList(),
+  shoes: List<WornShoe> = emptyList(),
+  onAddPhoto: () -> Unit = {},
+  onDeletePhoto: (Photo) -> Unit = {},
+  onShoe: (String?) -> Unit = {},
   onClose: () -> Unit = {},
-  onSave: (String?, Feel?) -> Unit = { _, _ -> },
+  onSave: (String?, Feel?, Boolean) -> Unit = { _, _, _ -> },
   onDiscard: () -> Unit = {},
 ) {
   val usual = usualName(recording.activity, recording.startedAtMs)
   var name by rememberSaveable { mutableStateOf(recording.name) }
   var feel by rememberSaveable { mutableStateOf(recording.feel) }
+  var hidesStart by rememberSaveable { mutableStateOf(recording.hidesStart) }
+  var picking by rememberSaveable { mutableStateOf(false) }
   var confirming by rememberSaveable { mutableStateOf(false) }
   val run = recording.activity == ActivityType.RUN
   val km = formatDistanceKm(recording.distanceM)
 
-  val save = { onSave(nameToSave(name, usual), feel) }
+  val save = { onSave(nameToSave(name, usual), feel, hidesStart) }
+  if (picking) {
+    PickShoe(
+      shoes,
+      recording.shoeId,
+      {
+        onShoe(it)
+        picking = false
+      },
+      { picking = false },
+    )
+    return
+  }
   Column(Modifier.fillMaxSize().background(Palette.ground).navigationBarsPadding().imePadding()) {
     ScreenTitle(
       R.drawable.ic_close,
@@ -120,6 +174,8 @@ private fun SaveScreen(
       Result(recording, record)
       NameField(name ?: usual, usual) { name = it }
       FeelPills(feel) { feel = it }
+      Labelled(stringResource(R.string.photos)) { PhotosOf(photos, onAddPhoto, onDeletePhoto) }
+      ExtrasCard(shoes, recording.shoeId, { picking = true }, hidesStart) { hidesStart = it }
     }
     Row(
       Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -226,7 +282,12 @@ private fun summaryOf(recording: RecordingEntity): String {
 @Preview(name = "simpan", widthDp = 412, heightDp = 915)
 @Composable
 private fun SavePreview() = LopaTheme {
-  SaveScreen(previewRun, HeldRecord(RaceDistance.FIVE_KM, 1_560_000, 1_581_000))
+  SaveScreen(
+    previewRun.copy(shoeId = "daily"),
+    HeldRecord(RaceDistance.FIVE_KM, 1_560_000, 1_581_000),
+    listOf(Photo("a"), Photo("b")),
+    previewShoes,
+  )
 }
 
 @Preview(name = "simpan jalan", widthDp = 360, heightDp = 640)

@@ -58,6 +58,10 @@ import com.lopa.app.ui.purpose.label
 import com.lopa.app.ui.record.isXiaomi
 import com.lopa.app.ui.record.openXiaomiAutostart
 import com.lopa.app.ui.record.openXiaomiBattery
+import com.lopa.app.ui.shoes.ShoeRow
+import com.lopa.app.ui.shoes.WornShoe
+import com.lopa.app.ui.shoes.previewShoes
+import com.lopa.app.ui.shoes.rememberShoes
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Palette
 import com.lopa.app.ui.training.StepperRow
@@ -67,7 +71,12 @@ import com.lopa.app.voice.splitSentence
 import kotlinx.coroutines.flow.catch
 
 @Composable
-fun SettingsRoute(onPurpose: () -> Unit, onSync: () -> Unit, onBack: () -> Unit) {
+fun SettingsRoute(
+  onPurpose: () -> Unit,
+  onShoe: (String?) -> Unit,
+  onSync: () -> Unit,
+  onBack: () -> Unit,
+) {
   val context = LocalContext.current
   val app = context.applicationContext as LopaApp
   val settings = app.settings
@@ -107,6 +116,8 @@ fun SettingsRoute(onPurpose: () -> Unit, onSync: () -> Unit, onBack: () -> Unit)
     onAutostart = context::openXiaomiAutostart,
     onBattery = context::openXiaomiBattery,
     onPurpose = onPurpose,
+    shoes = rememberShoes().orEmpty(),
+    onShoe = onShoe,
     onSync = onSync,
     onBack = onBack,
   )
@@ -121,6 +132,8 @@ private fun SettingsScreen(
   xiaomi: Boolean,
   syncDetail: String,
   purpose: Purpose? = null,
+  shoes: List<WornShoe> = emptyList(),
+  onShoe: (String?) -> Unit = {},
   weightKg: Int? = null,
   onWeight: (Int?) -> Unit = {},
   onAutoPause: (Boolean) -> Unit = {},
@@ -169,6 +182,15 @@ private fun SettingsScreen(
           stringResource(R.string.keep_screen_on_detail),
           keepScreenOn,
           onKeepScreenOn,
+        )
+      }
+      Group(stringResource(R.string.shoes)) {
+        shoes.forEach { ShoeRow(it) { onShoe(it.shoe.id) } }
+        Open(
+          R.drawable.ic_add,
+          stringResource(R.string.add_shoe),
+          stringResource(R.string.add_shoe_detail),
+          { onShoe(null) },
         )
       }
       Group(stringResource(R.string.about_you)) {
@@ -323,7 +345,7 @@ private val EXAMPLE = Split(km = 4, movingMs = 318_000)
 @Preview(name = "pengaturan", widthDp = 412, heightDp = 915)
 @Composable
 private fun SettingsPreview() = LopaTheme {
-  SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true, "Simpan salinan di servermu sendiri")
+  SettingsScreen(true, voice = true, keepScreenOn = false, VoiceState.READY, xiaomi = true, "Simpan salinan di servermu sendiri", shoes = previewShoes)
 }
 
 @Preview(name = "tanpasuara", widthDp = 412, heightDp = 640)

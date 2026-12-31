@@ -63,6 +63,7 @@ import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.history.PaceBar
 import com.lopa.app.history.SHORTEST_BAR
 import com.lopa.app.history.paceBars
+import com.lopa.app.photo.Photo
 import com.lopa.app.progress.recordsOf
 import com.lopa.app.route.Moment
 import com.lopa.app.route.Padding
@@ -82,6 +83,7 @@ import com.lopa.app.ui.parts.behindGlass
 import com.lopa.app.ui.parts.glass
 import com.lopa.app.ui.parts.pressable
 import com.lopa.app.ui.parts.rememberGlassSource
+import com.lopa.app.ui.photo.PhotosOf
 import com.lopa.app.ui.record.resultOf
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
@@ -102,6 +104,7 @@ import kotlinx.coroutines.launch
 fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
   val app = LocalContext.current.applicationContext as LopaApp
   val scope = rememberCoroutineScope()
+  val photos by remember(id) { app.photos.of(id) }.collectAsStateWithLifecycle(emptyList())
   WithRecording(id, onGone = onBack) { recording ->
     val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
     val splits by produceState<List<Split>?>(null, id) { value = app.store.splits(id) }
@@ -115,6 +118,8 @@ fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
       laps,
       splits.orEmpty(),
       replay,
+      photos,
+      onDeletePhoto = { app.scope.launch { app.photos.delete(it.id) } },
       onBack = onBack,
       onEdit = onEdit,
       onDelete = { scope.launch { app.store.delete(id) } },
@@ -131,6 +136,8 @@ private fun DetailScreen(
   laps: List<Lap> = emptyList(),
   splits: List<Split> = emptyList(),
   replay: Replay? = null,
+  photos: List<Photo> = emptyList(),
+  onDeletePhoto: (Photo) -> Unit = {},
   onBack: () -> Unit = {},
   onEdit: () -> Unit = {},
   onDelete: () -> Unit = {},
@@ -166,6 +173,7 @@ private fun DetailScreen(
           if (moment == null) recording
           else recording.copy(distanceM = moment.distanceM, movingMs = moment.movingMs)
         )
+        if (photos.isNotEmpty()) PhotosOf(photos, null, onDeletePhoto)
         recordsOf(efforts, recording.id).firstOrNull()?.let { RecordCard(it) }
         if (laps.isNotEmpty()) LapsCard(laps)
         if (bars.any { it.km != null }) PaceChart(bars, recording.activity)

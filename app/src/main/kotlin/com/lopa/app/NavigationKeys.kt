@@ -43,4 +43,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object Preferences : NavKey
 
+/** The shoes with [id], or a new pair. */
+@Serializable data class ShoeDetail(val id: String?) : NavKey
+
 @Serializable data object SyncPreferences : NavKey
