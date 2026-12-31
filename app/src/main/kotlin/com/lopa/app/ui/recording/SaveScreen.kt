@@ -38,10 +38,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Feel
+import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.formatCount
 import com.lopa.app.format.formatDistanceKm
@@ -49,11 +51,14 @@ import com.lopa.app.format.formatDuration
 import com.lopa.app.format.formatPace
 import com.lopa.app.format.nameToSave
 import com.lopa.app.format.paceSecPerKm
+import com.lopa.app.progress.HeldRecord
+import com.lopa.app.progress.recordsOf
 import com.lopa.app.ui.Confirm
 import com.lopa.app.ui.kilo.Kilo
 import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.parts.BigButton
 import com.lopa.app.ui.parts.ScreenTitle
+import com.lopa.app.ui.progress.nameOf
 import com.lopa.app.ui.theme.LopaTheme
 import com.lopa.app.ui.theme.Numbers
 import com.lopa.app.ui.theme.Palette
@@ -65,9 +70,11 @@ import kotlinx.coroutines.launch
 fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
   val app = LocalContext.current.applicationContext as LopaApp
   val scope = rememberCoroutineScope()
+  val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
   WithRecording(id, onGone) { recording ->
     SaveScreen(
       recording,
+      recordsOf(efforts, id).firstOrNull(),
       onClose = onSaved,
       onSave = { name, feel ->
         scope.launch {
@@ -83,6 +90,7 @@ fun SaveRoute(id: String, onSaved: () -> Unit, onGone: () -> Unit) {
 @Composable
 private fun SaveScreen(
   recording: RecordingEntity,
+  record: HeldRecord? = null,
   onClose: () -> Unit = {},
   onSave: (String?, Feel?) -> Unit = { _, _ -> },
   onDiscard: () -> Unit = {},
@@ -108,7 +116,7 @@ private fun SaveScreen(
         .padding(horizontal = 20.dp, vertical = 8.dp),
       Arrangement.spacedBy(24.dp),
     ) {
-      Result(recording)
+      Result(recording, record)
       NameField(name ?: usual, usual) { name = it }
       FeelPills(feel) { feel = it }
     }
@@ -143,7 +151,7 @@ private fun SaveScreen(
 
 /** The card with the result, and Kilo who cheers for it. */
 @Composable
-private fun Result(recording: RecordingEntity) {
+private fun Result(recording: RecordingEntity, record: HeldRecord?) {
   val color = recording.activity.color
   Box(
     Modifier.fillMaxWidth()
@@ -175,6 +183,17 @@ private fun Result(recording: RecordingEntity) {
         color = Palette.onBright,
         style = MaterialTheme.typography.titleMedium,
       )
+      if (record != null) {
+        Text(
+          stringResource(
+            if (record.beforeMs == null) R.string.first_time_over else R.string.new_record_time,
+            nameOf(record.distance),
+            formatDuration(record.movingMs),
+          ),
+          color = Palette.onBright,
+          style = MaterialTheme.typography.bodyLarge,
+        )
+      }
     }
     Kilo(
       KiloPose.CHEERING,
@@ -205,7 +224,9 @@ private fun summaryOf(recording: RecordingEntity): String {
 
 @Preview(name = "simpan", widthDp = 412, heightDp = 915)
 @Composable
-private fun SavePreview() = LopaTheme { SaveScreen(previewRun) }
+private fun SavePreview() = LopaTheme {
+  SaveScreen(previewRun, HeldRecord(RaceDistance.FIVE_KM, 1_560_000, 1_581_000))
+}
 
 @Preview(name = "simpan jalan", widthDp = 360, heightDp = 640)
 @Composable

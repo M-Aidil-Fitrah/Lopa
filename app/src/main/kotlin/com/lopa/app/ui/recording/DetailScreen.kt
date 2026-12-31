@@ -38,9 +38,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
+import com.lopa.app.data.Effort
+import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.data.Split
 import com.lopa.app.format.formatCount
@@ -52,6 +55,7 @@ import com.lopa.app.format.paceSecPerKm
 import com.lopa.app.history.PaceBar
 import com.lopa.app.history.SHORTEST_BAR
 import com.lopa.app.history.paceBars
+import com.lopa.app.progress.recordsOf
 import com.lopa.app.route.Padding
 import com.lopa.app.route.RoutePoint
 import com.lopa.app.ui.Confirm
@@ -74,11 +78,13 @@ fun DetailRoute(id: String, onBack: () -> Unit, onEdit: () -> Unit) {
   val app = LocalContext.current.applicationContext as LopaApp
   val scope = rememberCoroutineScope()
   WithRecording(id, onGone = onBack) { recording ->
+    val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
     val splits by produceState<List<Split>?>(null, id) { value = app.store.splits(id) }
     DetailScreen(
       recording,
       splits?.let { paceBars(it, recording.distanceM, recording.movingMs) }.orEmpty(),
       rememberRoute(id),
+      efforts,
       onBack = onBack,
       onEdit = onEdit,
       onDelete = { scope.launch { app.store.delete(id) } },
@@ -91,6 +97,7 @@ private fun DetailScreen(
   recording: RecordingEntity,
   bars: List<PaceBar>,
   route: List<RoutePoint>?,
+  efforts: List<Effort> = emptyList(),
   onBack: () -> Unit = {},
   onEdit: () -> Unit = {},
   onDelete: () -> Unit = {},
@@ -116,7 +123,9 @@ private fun DetailScreen(
           )
         }
         Totals(recording)
+        recordsOf(efforts, recording.id).firstOrNull()?.let { RecordCard(it) }
         if (bars.any { it.km != null }) PaceChart(bars, recording.activity)
+        if (efforts.any { it.recordingId == recording.id }) BestParts(recording, efforts)
         More(recording)
       }
     }
@@ -301,12 +310,20 @@ private fun More(recording: RecordingEntity) {
   }
 }
 
-@Preview(name = "detail", widthDp = 412, heightDp = 1240)
+@Preview(name = "detail", widthDp = 412, heightDp = 1600)
 @Composable
 private fun DetailPreview() = LopaTheme {
   val splits =
     listOf(340, 332, 325, 318, 321, 312, 306, 298).mapIndexed { i, s -> Split(i + 1, s * 1_000L) }
-  DetailScreen(previewRun, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute)
+  val efforts =
+    listOf(
+      Effort("0", RaceDistance.ONE_KM, 280_000, 1),
+      Effort("0", RaceDistance.FIVE_KM, 1_581_000, 1),
+      Effort("1", RaceDistance.ONE_KM, 286_000, 2),
+      Effort("1", RaceDistance.FIVE_KM, 1_560_000, 2),
+    )
+  val run = previewRun.copy(endedAtMs = previewRun.startedAtMs + previewRun.movingMs + 87_000)
+  DetailScreen(run, paceBars(splits, 8_460.0, 2_552_000 + 140_000), previewRoute, efforts)
 }
 
 @Preview(name = "detail jalan", widthDp = 412, heightDp = 915)

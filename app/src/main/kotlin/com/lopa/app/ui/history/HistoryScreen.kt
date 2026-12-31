@@ -48,11 +48,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lopa.app.LopaApp
 import com.lopa.app.R
 import com.lopa.app.data.ActivityType
+import com.lopa.app.data.Effort
+import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.formatDay
 import com.lopa.app.format.formatDistanceKm
 import com.lopa.app.format.formatMonth
 import com.lopa.app.format.formatPace
+import com.lopa.app.format.formatRoundKm
 import com.lopa.app.format.formatRowDate
 import com.lopa.app.format.formatShortKm
 import com.lopa.app.format.formatWeek
@@ -63,6 +66,8 @@ import com.lopa.app.history.History
 import com.lopa.app.history.HistoryDay
 import com.lopa.app.history.HistoryWeek
 import com.lopa.app.history.historyOf
+import com.lopa.app.progress.WeekGoal
+import com.lopa.app.progress.recordsOf
 import com.lopa.app.route.RoutePoint
 import com.lopa.app.ui.MainScreen
 import com.lopa.app.ui.kilo.Kilo
@@ -70,6 +75,9 @@ import com.lopa.app.ui.kilo.KiloPose
 import com.lopa.app.ui.map.RouteShape
 import com.lopa.app.ui.parts.NAV_BAR_SPACE
 import com.lopa.app.ui.parts.Segments
+import com.lopa.app.ui.parts.Tab
+import com.lopa.app.ui.parts.label
+import com.lopa.app.ui.progress.nameOf
 import com.lopa.app.ui.recording.nameOf
 import com.lopa.app.ui.recording.previewRoute
 import com.lopa.app.ui.recording.rememberRoute
@@ -85,24 +93,33 @@ import java.time.ZoneId
 fun HistoryRoute(onOpen: (String) -> Unit) {
   val app = LocalContext.current.applicationContext as LopaApp
   val recordings by remember { app.store.finished() }.collectAsStateWithLifecycle(null)
+  val efforts by app.efforts.ofRuns.collectAsStateWithLifecycle(emptyList())
+  val goal by app.goals.week.collectAsStateWithLifecycle(WeekGoal())
   var today by remember { mutableStateOf(LocalDate.now()) }
   LifecycleResumeEffect(Unit) {
     today = LocalDate.now()
     onPauseOrDispose {}
   }
-  recordings?.let { HistoryScreen(it, today, onOpen) { id -> rememberRoute(id) } }
+  recordings?.let { HistoryScreen(it, today, efforts, goal, onOpen) { id -> rememberRoute(id) } }
 }
 
 @Composable
 private fun HistoryScreen(
   recordings: List<RecordingEntity>,
   today: LocalDate,
+  efforts: List<Effort> = emptyList(),
+  goal: WeekGoal = WeekGoal(),
   onOpen: (String) -> Unit = {},
   routeOf: @Composable (String) -> List<RoutePoint>? = { null },
 ) {
   var only by rememberSaveable { mutableStateOf<ActivityType?>(null) }
   val zone = ZoneId.systemDefault()
   val history = remember(recordings, only, today, zone) { historyOf(recordings, only, today, zone) }
+  val records =
+    remember(efforts) {
+      // Of several records the longest one is worth the line.
+      recordsOf(efforts).values.sortedBy { it.distance }.associate { it.recordingId to it.distance }
+    }
   val safe = WindowInsets.safeDrawing.asPaddingValues()
   LazyColumn(
     Modifier.fillMaxSize().background(Palette.ground).padding(horizontal = 20.dp),
@@ -137,10 +154,12 @@ private fun HistoryScreen(
       }
     }
     history.weeks.forEach { week ->
-      item(key = week.monday.toString()) { WeekTitle(week, today) }
+      item(key = week.monday.toString()) { WeekTitle(week, today, only, goal) }
       itemsIndexed(week.recordings, key = { _, it -> it.id }) { index, recording ->
         val shape = cardPart(first = index == 0, last = index == week.recordings.lastIndex)
-        Recording(recording, today, zone, routeOf(recording.id), shape) { onOpen(recording.id) }
+        Recording(recording, today, zone, routeOf(recording.id), records[recording.id], shape) {
+          onOpen(recording.id)
+        }
       }
     }
   }
@@ -301,7 +320,7 @@ private fun Filter(only: ActivityType?, onChange: (ActivityType?) -> Unit) {
 }
 
 @Composable
-private fun WeekTitle(week: HistoryWeek, today: LocalDate) {
+private fun WeekTitle(week: HistoryWeek, today: LocalDate, only: ActivityType?, goal: WeekGoal) {
   val title =
     when (week.monday) {
       today.monday() -> stringResource(R.string.this_week)
@@ -316,12 +335,30 @@ private fun WeekTitle(week: HistoryWeek, today: LocalDate) {
       style = MaterialTheme.typography.titleLarge,
     )
     Text(
-      stringResource(R.string.kilometres, formatDistanceKm(week.distanceM)),
+      weekTotal(week, today, only, goal),
       Modifier.alignByBaseline(),
       color = Palette.textSecond,
       style = MaterialTheme.typography.bodyLarge,
     )
   }
+}
+
+/** This week next to its goal, which counts running and walking apart. */
+@Composable
+private fun weekTotal(
+  week: HistoryWeek,
+  today: LocalDate,
+  only: ActivityType?,
+  goal: WeekGoal,
+): String {
+  val goalM = if (only == ActivityType.WALK) goal.walkM else goal.runM
+  if (goalM == null || week.monday != today.monday()) {
+    return stringResource(R.string.kilometres, formatDistanceKm(week.distanceM))
+  }
+  val kind = only ?: ActivityType.RUN
+  val doneM = week.recordings.filter { it.activity == kind }.sumOf { it.distanceM }
+  val done = stringResource(R.string.km_of_goal, formatDistanceKm(doneM), formatRoundKm(goalM.toDouble()))
+  return if (only == null) "${stringResource(kind.label)} $done" else done
 }
 
 @Composable
@@ -330,6 +367,7 @@ private fun Recording(
   today: LocalDate,
   zone: ZoneId,
   route: List<RoutePoint>?,
+  record: RaceDistance?,
   shape: RoundedCornerShape,
   onOpen: () -> Unit,
 ) {
@@ -365,6 +403,13 @@ private fun Recording(
         style = MaterialTheme.typography.titleMedium,
       )
       Quiet(start)
+      if (record != null) {
+        Text(
+          stringResource(R.string.record_of, nameOf(record)),
+          color = Palette.amber,
+          style = MaterialTheme.typography.bodyMedium,
+        )
+      }
     }
     Column(horizontalAlignment = Alignment.End) {
       Row {
@@ -400,7 +445,7 @@ private fun HistoryPreview() = LopaTheme {
       updatedAtMs = 0,
       name = name,
     )
-  MainScreen(ActivityType.RUN, onRecord = {}) {
+  MainScreen(ActivityType.RUN, onRecord = {}, first = Tab.HISTORY) {
     HistoryScreen(
       listOf(
         recording("2026-12-30T05:24", 8_020.0, 43),
@@ -411,6 +456,8 @@ private fun HistoryPreview() = LopaTheme {
         recording("2026-11-28T06:00", 4_630.0, 25),
       ),
       LocalDate.of(2026, 12, 30),
+      listOf(Effort("2026-12-30T05:24", RaceDistance.FIVE_KM, 1_560_000, 1)),
+      WeekGoal(runM = 20_000),
       routeOf = { previewRoute },
     )
   }
@@ -419,7 +466,7 @@ private fun HistoryPreview() = LopaTheme {
 @Preview(name = "riwayat kosong", widthDp = 412, heightDp = 915)
 @Composable
 private fun EmptyHistoryPreview() = LopaTheme {
-  MainScreen(ActivityType.RUN, onRecord = {}) {
+  MainScreen(ActivityType.RUN, onRecord = {}, first = Tab.HISTORY) {
     HistoryScreen(emptyList(), LocalDate.of(2026, 12, 30))
   }
 }
