@@ -12,12 +12,23 @@ import com.lopa.app.route.RoutePoint
 import kotlinx.coroutines.flow.Flow
 
 @Database(
-  entities = [RecordingEntity::class, PointEntity::class, SplitEntity::class],
-  version = 2,
-  autoMigrations = [AutoMigration(from = 1, to = 2)],
+  entities =
+    [
+      RecordingEntity::class,
+      PointEntity::class,
+      SplitEntity::class,
+      EffortEntity::class,
+      ItemEntity::class,
+    ],
+  version = 3,
+  autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class LopaDatabase : RoomDatabase() {
   abstract fun recordings(): RecordingDao
+
+  abstract fun efforts(): EffortDao
+
+  abstract fun items(): ItemDao
 }
 
 @Dao
@@ -112,12 +123,15 @@ interface RecordingDao {
   suspend fun delete(id: String, now: Long) {
     deletePoints(id)
     deleteSplits(id)
+    deleteEfforts(id)
     markDeleted(id, now)
   }
 
   @Query("DELETE FROM point WHERE recordingId = :id") suspend fun deletePoints(id: String)
 
   @Query("DELETE FROM split WHERE recordingId = :id") suspend fun deleteSplits(id: String)
+
+  @Query("DELETE FROM effort WHERE recordingId = :id") suspend fun deleteEfforts(id: String)
 
   @Query(
     "UPDATE recording SET deletedAtMs = :now, updatedAtMs = $NEWER, name = NULL, feel = NULL WHERE id = :id"

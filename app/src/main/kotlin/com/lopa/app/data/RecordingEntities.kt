@@ -1,5 +1,6 @@
 package com.lopa.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -8,6 +9,14 @@ import androidx.room.PrimaryKey
 enum class ActivityType {
   RUN,
   WALK,
+}
+
+/** The distances that have a record. */
+enum class RaceDistance(val meters: Double) {
+  ONE_KM(1_000.0),
+  FIVE_KM(5_000.0),
+  TEN_KM(10_000.0),
+  HALF_MARATHON(21_097.5),
 }
 
 /** How the runner felt, picked after finishing. */
@@ -35,6 +44,8 @@ data class RecordingEntity(
   val syncedAtMs: Long? = null,
   val name: String? = null,
   val feel: Feel? = null,
+  /** Which version of the calculation found the best efforts. This stays on the phone. */
+  @ColumnInfo(defaultValue = "0") val effortsVersion: Int = 0,
 )
 
 /** A raw GPS point. [segment] goes up after every pause, so routes do not join across it. */
@@ -79,6 +90,22 @@ data class PointEntity(
     ],
 )
 data class SplitEntity(val recordingId: String, val km: Int, val movingMs: Long)
+
+/** The shortest moving time over one distance, anywhere in a recording. */
+@Entity(
+  tableName = "effort",
+  primaryKeys = ["recordingId", "distance"],
+  foreignKeys =
+    [
+      ForeignKey(
+        entity = RecordingEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["recordingId"],
+        onDelete = ForeignKey.CASCADE,
+      )
+    ],
+)
+data class EffortEntity(val recordingId: String, val distance: RaceDistance, val movingMs: Long)
 
 /** Running totals saved together with the points, so an interrupted recording can continue. */
 data class Checkpoint(
