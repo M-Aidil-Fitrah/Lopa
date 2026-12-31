@@ -5,6 +5,8 @@ import com.lopa.app.data.Checkpoint
 import com.lopa.app.data.LopaDatabase
 import com.lopa.app.data.RecordingStore
 import com.lopa.app.data.inMemoryDatabase
+import com.lopa.app.progress.GoalStore
+import com.lopa.app.progress.WeekGoal
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -126,6 +128,17 @@ class SyncCenterTest {
   }
 
   @Test
+  fun aGoalWaitsToBeSentLikeARecording() = runBlocking {
+    connect()
+    GoalStore(phone.items(), onChange = center::changed).set(WeekGoal(runM = 20_000))
+    assertEquals(1, scheduled)
+    assertEquals(1, center.waiting.first())
+    assertNull(center.send())
+    assertEquals(0, center.waiting.first())
+    assertEquals(1, server.items.size)
+  }
+
+  @Test
   fun restoringTellsHowManyCame() = runBlocking {
     connect()
     finishedRun()
@@ -163,6 +176,7 @@ class SyncCenterTest {
   private fun center(database: LopaDatabase = phone) =
     SyncCenter(
       database.recordings(),
+      database.items(),
       SyncAccount(prefs, SecretBox { key }),
       schedule = { scheduled++ },
       serverAt = { address, token -> server.also { asked += address to token } },

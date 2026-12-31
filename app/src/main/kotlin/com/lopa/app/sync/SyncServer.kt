@@ -1,5 +1,6 @@
 package com.lopa.app.sync
 
+import com.lopa.wire.WireItem
 import com.lopa.wire.WireRecording
 import com.lopa.wire.wireJson
 import java.io.IOException
@@ -22,14 +23,14 @@ enum class SyncProblem {
 
 class SyncException(val problem: SyncProblem) : Exception(problem.name)
 
-/** What the server did with a recording. */
+/** What the server did with something that was sent. */
 enum class Sent {
   SAVED,
   OLDER_THAN_SERVER,
   REFUSED,
 }
 
-/** The copy of the recordings away from the phone. Everything throws [SyncException]. */
+/** The copy of everything away from the phone. Everything throws [SyncException]. */
 interface SyncServer {
   suspend fun send(recording: WireRecording): Sent
 
@@ -37,6 +38,11 @@ interface SyncServer {
   suspend fun summaries(): List<WireRecording>
 
   suspend fun recording(id: String): WireRecording?
+
+  suspend fun send(item: WireItem): Sent
+
+  /** All goals and other small things, with the deleted ones. */
+  suspend fun items(): List<WireItem>
 }
 
 class HttpSyncServer(
@@ -46,13 +52,15 @@ class HttpSyncServer(
 ) : SyncServer {
 
   override suspend fun send(recording: WireRecording): Sent =
-    ask("PUT", "/v1/recordings/${recording.id}", recording) { status, _ ->
-      when (status) {
-        200, 204 -> Sent.SAVED
-        409 -> Sent.OLDER_THAN_SERVER
-        400, 413 -> Sent.REFUSED
-        else -> throw problemOf(status)
-      }
+    put("/v1/recordings/${recording.id}", wireJson.encodeToString(recording))
+
+  override suspend fun send(item: WireItem): Sent =
+    put("/v1/items/${item.kind}/${item.id}", wireJson.encodeToString(item))
+
+  override suspend fun items(): List<WireItem> =
+    ask("GET", "/v1/items") { status, connection ->
+      if (status != 200) throw problemOf(status)
+      wireJson.decodeFromString(connection.text())
     }
 
   override suspend fun summaries(): List<WireRecording> =
@@ -70,10 +78,20 @@ class HttpSyncServer(
       }
     }
 
+  private suspend fun put(path: String, body: String): Sent =
+    ask("PUT", path, body) { status, _ ->
+      when (status) {
+        200, 204 -> Sent.SAVED
+        409 -> Sent.OLDER_THAN_SERVER
+        400, 413 -> Sent.REFUSED
+        else -> throw problemOf(status)
+      }
+    }
+
   private suspend fun <T> ask(
     method: String,
     path: String,
-    body: WireRecording? = null,
+    body: String? = null,
     read: (Int, HttpURLConnection) -> T,
   ): T =
     withContext(Dispatchers.IO) {
@@ -92,7 +110,7 @@ class HttpSyncServer(
           connection.setRequestProperty("Content-Type", "application/json")
           connection.setRequestProperty("Content-Encoding", "gzip")
           GZIPOutputStream(connection.outputStream).use {
-            it.write(wireJson.encodeToString(body).encodeToByteArray())
+            it.write(body.encodeToByteArray())
           }
         }
         read(connection.responseCode, connection)

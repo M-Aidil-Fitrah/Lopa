@@ -169,7 +169,7 @@
     <string name="copy_of_recordings">Salinan rekaman</string>
     <string name="sync">Sinkronisasi</string>
     <string name="sync_detail">Simpan salinan di servermu sendiri</string>
-    <string name="sync_intro">Setiap rekaman terkirim sendiri begitu ada internet. Lopa tetap merekam tanpa internet.</string>
+    <string name="sync_intro">Setiap rekaman dan target terkirim sendiri begitu ada internet. Lopa tetap merekam tanpa internet.</string>
     <string name="server_address">Alamat server</string>
     <string name="server_address_hint">lopa.contoh.com</string>
     <string name="server_token">Token</string>
@@ -177,7 +177,7 @@
     <string name="connect">Hubungkan</string>
     <string name="connecting">Menghubungkan</string>
     <string name="all_sent">Semua tersimpan di server</string>
-    <string name="waiting_to_be_sent">%1$d rekaman menunggu dikirim</string>
+    <string name="waiting_to_be_sent">%1$d perubahan menunggu dikirim</string>
     <string name="last_sent">Terakhir terkirim %1$s</string>
     <string name="refused_by_server">%1$d rekaman ditolak server</string>
     <string name="send_now">Kirim sekarang</string>

@@ -21,7 +21,7 @@ class SyncTest {
   private val phone = inMemoryDatabase()
   private val store = RecordingStore(phone.recordings(), now = { now })
   private val server = FakeServer()
-  private val sync = Sync(phone.recordings())
+  private val sync = Sync(phone.recordings(), phone.items())
 
   @After fun close() = phone.close()
 
@@ -132,7 +132,7 @@ class SyncTest {
 
     val newPhone = inMemoryDatabase()
     val steps = mutableListOf<Pair<Int, Int>>()
-    val restored = Sync(newPhone.recordings()).restore(server) { done, of -> steps += done to of }
+    val restored = Sync(newPhone.recordings(), newPhone.items()).restore(server) { done, of -> steps += done to of }
     val newStore = RecordingStore(newPhone.recordings())
     assertEquals(1, restored)
     assertEquals(listOf(0 to 1, 1 to 1), steps)
@@ -146,7 +146,7 @@ class SyncTest {
     )
     assertEquals(listOf(id), newStore.finished().first().map { it.id })
     assertEquals(0, newPhone.recordings().unsentCount().first())
-    assertEquals(0, Sync(newPhone.recordings()).restore(server))
+    assertEquals(0, Sync(newPhone.recordings(), newPhone.items()).restore(server))
     newPhone.close()
   }
 
@@ -210,7 +210,7 @@ class SyncTest {
     store.delete(gone)
     sync.sendAll(server)
     val newPhone = inMemoryDatabase()
-    assertEquals(1, Sync(newPhone.recordings()).compare(server))
+    assertEquals(1, Sync(newPhone.recordings(), newPhone.items()).compare(server))
     newPhone.close()
   }
 

@@ -1,11 +1,13 @@
 package com.lopa.app.sync
 
+import com.lopa.wire.WireItem
 import com.lopa.wire.WireRecording
 
 /** Answers like the real server. */
 class FakeServer : SyncServer {
   val kept = mutableMapOf<String, WireRecording>()
   val sent = mutableListOf<WireRecording>()
+  val items = mutableMapOf<Pair<String, String>, WireItem>()
   var problem: SyncProblem? = null
   var refuses: String? = null
   var whileSending: suspend () -> Unit = {}
@@ -27,4 +29,18 @@ class FakeServer : SyncServer {
   }
 
   override suspend fun recording(id: String) = kept[id]
+
+  override suspend fun send(item: WireItem): Sent {
+    problem?.let { throw SyncException(it) }
+    if (item.id == refuses) return Sent.REFUSED
+    val old = items[item.kind to item.id]
+    if (old != null && old.updatedAtMs > item.updatedAtMs) return Sent.OLDER_THAN_SERVER
+    items[item.kind to item.id] = item
+    return Sent.SAVED
+  }
+
+  override suspend fun items(): List<WireItem> {
+    problem?.let { throw SyncException(it) }
+    return items.values.toList()
+  }
 }

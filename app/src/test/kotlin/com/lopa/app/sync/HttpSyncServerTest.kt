@@ -1,5 +1,6 @@
 package com.lopa.app.sync
 
+import com.lopa.wire.WireItem
 import com.lopa.wire.WireRecording
 import com.lopa.wire.wireJson
 import java.io.ByteArrayOutputStream
@@ -72,6 +73,20 @@ class HttpSyncServerTest {
     assertEquals(run, server.recording("id-1"))
     web.enqueue(MockResponse().setResponseCode(404))
     assertNull(server.recording("id-1"))
+  }
+
+  @Test
+  fun itemsAreSentAndRead() = runBlocking {
+    val goal = WireItem("time-goal", "FIVE_KM", updatedAtMs = 3, body = "{}")
+    web.enqueue(MockResponse().setResponseCode(204))
+    assertEquals(Sent.SAVED, server.send(goal))
+    val request = web.takeRequest()
+    assertEquals("PUT /v1/items/time-goal/FIVE_KM HTTP/1.1", request.requestLine)
+    val text = GZIPInputStream(request.body.inputStream()).readBytes().decodeToString()
+    assertEquals(goal, wireJson.decodeFromString<WireItem>(text))
+    web.enqueue(MockResponse().setBody(wireJson.encodeToString(listOf(goal, goal.copy(body = null)))))
+    assertEquals(listOf(goal, goal.copy(body = null)), server.items())
+    assertEquals("Bearer token-1", web.takeRequest().getHeader("Authorization"))
   }
 
   @Test

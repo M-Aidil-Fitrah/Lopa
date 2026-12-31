@@ -1,10 +1,12 @@
 package com.lopa.app.sync
 
+import com.lopa.app.data.ItemDao
 import com.lopa.app.data.RecordingDao
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,7 +30,8 @@ data class SyncWork(
 
 /** Everything about the copy on the server. Without a server, nothing here does anything. */
 class SyncCenter(
-  private val dao: RecordingDao,
+  recordings: RecordingDao,
+  items: ItemDao,
   private val account: SyncAccount,
   /** Asks the phone to call [send] once there is internet, also when the app is closed. */
   private val schedule: () -> Unit,
@@ -37,18 +40,18 @@ class SyncCenter(
   },
   private val now: () -> Long = System::currentTimeMillis,
 ) {
-  private val sync = Sync(dao)
+  private val sync = Sync(recordings, items)
   private val oneAtATime = Mutex()
 
   val status: StateFlow<SyncStatus> = account.status
 
-  /** How many recordings still have to be sent. */
-  val waiting: Flow<Int> = dao.unsentCount()
+  /** How many recordings, goals and other things still have to be sent. */
+  val waiting: Flow<Int> = combine(recordings.unsentCount(), items.unsentCount(), Int::plus)
 
   private val current = MutableStateFlow(SyncWork())
   val work: StateFlow<SyncWork> = current.asStateFlow()
 
-  /** Call when a recording is new, changed or deleted. */
+  /** Call when something is new, changed or deleted. */
   fun changed() {
     if (status.value.address != null) schedule()
   }

@@ -2,9 +2,11 @@ package com.lopa.app.sync
 
 import com.lopa.app.data.ActivityType
 import com.lopa.app.data.Feel
+import com.lopa.app.data.ItemEntity
 import com.lopa.app.data.PointEntity
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.data.SplitEntity
+import com.lopa.wire.WireItem
 import com.lopa.wire.WirePoint
 import com.lopa.wire.WireRecording
 import com.lopa.wire.WireSplit
@@ -57,3 +59,8 @@ internal fun WireRecording.pointEntities() =
   }
 
 internal fun WireRecording.splitEntities() = splits.map { SplitEntity(id, it.km, it.movingMs) }
+
+internal fun ItemEntity.toWire() = WireItem(kind, id, updatedAtMs, body)
+
+/** As it is kept on the phone, already marked as sent. */
+internal fun WireItem.toEntity() = ItemEntity(kind, id, body, updatedAtMs, syncedAtMs = updatedAtMs)
