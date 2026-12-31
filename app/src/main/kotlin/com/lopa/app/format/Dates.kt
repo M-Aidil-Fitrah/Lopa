@@ -3,6 +3,7 @@ package com.lopa.app.format
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -94,6 +95,9 @@ fun formatShortRecordDate(ms: Long, today: LocalDate, zone: ZoneId, todayWord: S
     else -> dayMonthYear.format(date)
   }
 }
+
+/** "05.30" */
+fun formatTime(at: LocalTime): String = time.format(at)
 
 /** "9 Nov" */
 fun formatShortDay(date: LocalDate): String = dayMonth.format(date)

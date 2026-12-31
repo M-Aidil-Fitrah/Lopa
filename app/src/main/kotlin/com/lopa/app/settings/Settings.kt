@@ -44,6 +44,9 @@ class Settings(context: Context) {
   val tourSeen = Choice("tourSeen", default = false)
   val moveReminder = Choice("moveReminder", default = false)
 
+  /** Off until someone agrees to send where they are, roughly. */
+  val weather = Choice("weather", default = false)
+
   private val looks =
     MutableStateFlow(Look.entries.find { it.name == prefs.getString("look", null) } ?: Look.DARK)
 

@@ -15,6 +15,7 @@ import com.lopa.app.imports.ImportWorker
 import com.lopa.app.imports.Importer
 import com.lopa.app.imports.holdPicked
 import com.lopa.app.imports.openPicked
+import com.lopa.app.net.askWeb
 import com.lopa.app.photo.PhotoFolder
 import com.lopa.app.photo.Photos
 import com.lopa.app.progress.Efforts
@@ -39,12 +40,14 @@ import com.lopa.app.sync.SyncAccount
 import com.lopa.app.sync.SyncCenter
 import com.lopa.app.sync.SyncWorker
 import com.lopa.app.training.PlanStore
+import com.lopa.app.weather.Weather
 import com.lopa.app.widget.refreshWidgets
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class LopaApp : Application() {
   /** For work that goes on when its screen closes. */
@@ -94,6 +97,12 @@ class LopaApp : Application() {
       onChange = ::changed,
     )
   }
+  val weather by lazy {
+    Weather(getSharedPreferences("weather", MODE_PRIVATE)) { address ->
+      withContext(Dispatchers.IO) { askWeb(address)?.decodeToString() }
+    }
+  }
+
   /** What a widget asked for, until the screen is there. */
   val ask = MutableStateFlow<Ask?>(null)
   val session = RecordingSession()
@@ -118,6 +127,12 @@ class LopaApp : Application() {
       sync.sendWaiting()
       backup.saveWaiting()
     }
+  }
+
+  /** Asks for the weather when that is wanted, and forgets it when not. */
+  suspend fun refreshWeather() {
+    if (!settings.weather.on.value) weather.forget()
+    else location.lastKnown()?.let { weather.refresh(it.lat, it.lon) }
   }
 
   /** Something is new, changed or deleted, so the copies elsewhere are not complete any more. */

@@ -71,6 +71,7 @@ import com.lopa.app.voice.Speaker
 import com.lopa.app.voice.VoiceState
 import com.lopa.app.voice.splitSentence
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsRoute(
@@ -98,6 +99,7 @@ fun SettingsRoute(
   val voice by settings.voice.on.collectAsStateWithLifecycle()
   val voiceState = speaker?.state?.collectAsStateWithLifecycle()?.value ?: VoiceState.LOADING
   val keepScreenOn by settings.keepScreenOn.on.collectAsStateWithLifecycle()
+  val weather by settings.weather.on.collectAsStateWithLifecycle()
   val look by settings.look.collectAsStateWithLifecycle()
   val purpose by settings.purpose.collectAsStateWithLifecycle()
   val weightKg by settings.weightKg.collectAsStateWithLifecycle()
@@ -115,7 +117,7 @@ fun SettingsRoute(
     weightKg = weightKg,
     onWeight = settings::weigh,
     backupDetail = backupDetail(backup),
-    onlyHere = backup.folder == null && sync.address == null,
+    onlyHere = backup.folder == null && sync.address == null && !weather,
     exportDetail = exportDetail(exporting),
     onAutoPause = settings.autoPause::set,
     onVoice = settings.voice::set,
@@ -125,6 +127,11 @@ fun SettingsRoute(
     onAutostart = context::openXiaomiAutostart,
     onBattery = context::openXiaomiBattery,
     onPurpose = onPurpose,
+    weather = weather,
+    onWeather = {
+      settings.weather.set(it)
+      app.scope.launch { app.refreshWeather() }
+    },
     look = look,
     onLook = settings::show,
     shoes = rememberShoes().orEmpty(),
@@ -152,6 +159,8 @@ private fun SettingsScreen(
   onlyHere: Boolean = false,
   exportDetail: String = "",
   purpose: Purpose? = null,
+  weather: Boolean = false,
+  onWeather: (Boolean) -> Unit = {},
   look: Look = Look.DARK,
   onLook: (Look) -> Unit = {},
   shoes: List<WornShoe> = emptyList(),
@@ -246,6 +255,13 @@ private fun SettingsScreen(
         if (onExport != null) {
           Open(R.drawable.ic_share, stringResource(R.string.export_gpx), exportDetail, onExport)
         }
+        Choice(
+          R.drawable.ic_weather,
+          stringResource(R.string.weather),
+          stringResource(R.string.weather_detail),
+          weather,
+          onWeather,
+        )
         if (onlyHere) {
           Text(
             stringResource(R.string.all_on_phone),

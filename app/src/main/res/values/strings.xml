@@ -686,4 +686,15 @@
     <string name="recording_walk_numbers">%1$s km, %2$s, %3$s langkah</string>
     <string name="gps_metres">GPS %1$d m</string>
     <string name="time_unit">waktu</string>
+
+    <string name="weather">Cuaca untuk latihan</string>
+    <string name="weather_detail">Mengirim perkiraan lokasimu (±11 km) ke Open-Meteo</string>
+    <string name="weather_credit">Cuaca dari Open-Meteo.com</string>
+    <string name="best_hour">Terbaik %1$s, %2$d°C, %3$s</string>
+    <string name="best_today">Terbaik hari ini, %1$s</string>
+    <string name="best_tomorrow">Terbaik besok, %1$s</string>
+    <string name="degrees_and_rain">%1$d°C, %2$s</string>
+    <string name="rain_dry">tidak hujan</string>
+    <string name="rain_maybe">mungkin hujan</string>
+    <string name="rain_wet">hujan</string>
 </resources>

@@ -44,6 +44,7 @@ import com.lopa.app.data.Effort
 import com.lopa.app.data.RaceDistance
 import com.lopa.app.data.RecordingEntity
 import com.lopa.app.format.monday
+import com.lopa.app.history.date
 import com.lopa.app.history.weekOf
 import com.lopa.app.permission.Missing
 import com.lopa.app.progress.GoalProgress
@@ -80,11 +81,17 @@ import com.lopa.app.ui.tour.TourPlaces
 import com.lopa.app.ui.tour.TourStop
 import com.lopa.app.ui.tour.tourStop
 import com.lopa.app.ui.training.NextSession
+import com.lopa.app.weather.BestHour
+import com.lopa.app.weather.Rain
+import com.lopa.app.weather.bestHour
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeRoute(
@@ -109,10 +116,12 @@ fun HomeRoute(
   LifecycleResumeEffect(Unit) {
     today = LocalDate.now()
     mayCount = steps.source.isAllowed()
+    app.scope.launch { app.refreshWeather() }
     onPauseOrDispose {}
   }
   val counted by steps.days.days.collectAsStateWithLifecycle(emptyMap())
   val dayGoal by steps.days.goal.collectAsStateWithLifecycle(DEFAULT_STEP_GOAL)
+  val forecast by app.weather.hours.collectAsStateWithLifecycle()
   val reminder by app.settings.moveReminder.on.collectAsStateWithLifecycle()
   val owner = LocalLifecycleOwner.current
   LaunchedEffect(mayCount, owner) {
@@ -135,6 +144,7 @@ fun HomeRoute(
     walking,
     mayCount,
     reminder,
+    bestOn = { bestHour(forecast, it, ZoneId.systemDefault(), Instant.now()) },
     onPick = onPick,
     onOpen = onOpen,
     onOpenSettings = onOpenSettings,
@@ -164,6 +174,7 @@ private fun HomeScreen(
   walking: WalkDay? = null,
   mayCount: Boolean = true,
   reminder: Boolean = false,
+  bestOn: (LocalDate) -> BestHour? = { null },
   routeOf: @Composable (String) -> List<RoutePoint>? = { rememberRoute(it) },
   onPick: (ActivityType) -> Unit = {},
   onOpen: (String) -> Unit = {},
@@ -223,9 +234,16 @@ private fun HomeScreen(
       Legend(track)
     }
     Days(if (day == null) distanceBars(week.days) else stepBars(day), today)
-    if (next != null) {
-      NextSession(next, today, Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp), onTraining)
-    }
+    val card = Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp)
+    val best =
+      if (next != null) bestOn(next.date)
+      else {
+        // Whoever was out today wants to know about tomorrow.
+        val rested = recordings?.none { it.date(zone) == today } == true
+        BestDay.of(today, rested, bestOn)?.also { BestHourCard(it, card) }?.hour
+      }
+    if (next != null) NextSession(next, today, best, card, onTraining)
+    if (best != null) WeatherCredit()
     if (day != null && !mayCount) CountStepsCard(onCountSteps)
     val latest = recordings?.firstOrNull { it.activity == activity } ?: recordings?.firstOrNull()
     if (latest != null) Latest(latest, today, zone, routeOf(latest.id)) { onOpen(latest.id) }
@@ -290,6 +308,7 @@ private fun HomePreview() = LopaTheme {
           previewToday.minusWeeks(2).monday().toEpochDay(),
           7_000,
         ),
+      bestOn = { BestHour(LocalTime.of(5, 30), 24, Rain.DRY) },
       routeOf = { previewRoute },
     )
   }
@@ -322,6 +341,7 @@ private fun WalkHomePreview() = LopaTheme {
     ActivityType.WALK,
     walking = previewWalking(12_000),
     reminder = true,
+    bestOn = { BestHour(LocalTime.of(5, 0), 23, Rain.MAYBE) },
     routeOf = { previewRoute },
   )
 }

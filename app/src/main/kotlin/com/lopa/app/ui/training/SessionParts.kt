@@ -27,12 +27,15 @@ import com.lopa.app.R
 import com.lopa.app.format.formatDayName
 import com.lopa.app.format.formatPace
 import com.lopa.app.format.formatRoundKm
+import com.lopa.app.format.formatTime
 import com.lopa.app.training.Intervals
 import com.lopa.app.training.PlannedDay
 import com.lopa.app.training.Session
 import com.lopa.app.training.SessionKind
+import com.lopa.app.ui.home.rainOf
 import com.lopa.app.ui.parts.LopaIcon
 import com.lopa.app.ui.theme.Palette
+import com.lopa.app.weather.BestHour
 import java.time.LocalDate
 
 /** "Interval" */
@@ -77,7 +80,13 @@ internal fun detailOf(session: Session): String =
 
 /** What will be trained next, on the home screen. */
 @Composable
-internal fun NextSession(day: PlannedDay, today: LocalDate, modifier: Modifier, onOpen: () -> Unit) {
+internal fun NextSession(
+  day: PlannedDay,
+  today: LocalDate,
+  best: BestHour?,
+  modifier: Modifier,
+  onOpen: () -> Unit,
+) {
   val name = stringResource(day.session.kind.title).lowercase()
   val date =
     when (day.date) {
@@ -105,9 +114,13 @@ internal fun NextSession(day: PlannedDay, today: LocalDate, modifier: Modifier, 
         style = MaterialTheme.typography.titleMedium,
       )
       Text(
-        if (day.session.kind == SessionKind.INTERVALS)
-          stringResource(R.string.pace_each_repeat, formatPace(day.session.paceSecPerKm))
-        else detailOf(day.session),
+        when {
+          best != null ->
+            stringResource(R.string.best_hour, formatTime(best.time), best.temperature, rainOf(best))
+          day.session.kind == SessionKind.INTERVALS ->
+            stringResource(R.string.pace_each_repeat, formatPace(day.session.paceSecPerKm))
+          else -> detailOf(day.session)
+        },
         color = Palette.textSecond,
         style = MaterialTheme.typography.bodyMedium,
       )
